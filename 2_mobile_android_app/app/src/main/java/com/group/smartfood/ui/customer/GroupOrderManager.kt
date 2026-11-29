@@ -1,4 +1,5 @@
 package com.group.smartfood.ui.customer
+import com.group.smartfood.R
 data class GroupMemberOrder(
     val memberName:String,
     val itemName:String,

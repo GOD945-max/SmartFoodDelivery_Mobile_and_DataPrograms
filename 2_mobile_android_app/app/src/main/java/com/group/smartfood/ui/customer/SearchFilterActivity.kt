@@ -1,4 +1,5 @@
 package com.group.smartfood.ui.customer
+import com.group.smartfood.R
 import android.graphics.Color
 import android.os.Bundle
 import android.widget.Button

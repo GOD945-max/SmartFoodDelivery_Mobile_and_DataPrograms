@@ -1,4 +1,5 @@
 package com.group.smartfood.ui.customer
+import com.group.smartfood.R
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context

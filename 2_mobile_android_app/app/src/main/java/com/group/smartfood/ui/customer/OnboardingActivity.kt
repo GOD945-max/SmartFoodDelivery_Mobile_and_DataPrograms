@@ -1,11 +1,12 @@
 package com.group.smartfood.ui.customer
+import com.group.smartfood.R
+import com.group.smartfood.ui.auth.LoginActivity
 
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
-import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 class OnboardingActivity:AppCompatActivity(){
@@ -54,7 +55,7 @@ class OnboardingActivity:AppCompatActivity(){
             }
         }
         fun goToAuthScreen() {
-            val intent=Intent(this,AuthActivity::class.java)
+            val intent=Intent(this,LoginActivity::class.java)
             startActivity(intent)
             finish()
         }

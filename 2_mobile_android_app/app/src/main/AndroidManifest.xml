@@ -33,6 +33,10 @@
 
         <activity
             android:name=".MainActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.customer.SplashActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -40,6 +44,51 @@
             </intent-filter>
         </activity>
 
-    </application>
+        <activity
+            android:name=".ui.auth.LoginActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.auth.RegisterActivity"
+            android:exported="false" />
 
+        <activity
+            android:name=".ui.customer.OnboardingActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.customer.DashboardActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.customer.AddressActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.customer.SearchFilterActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.customer.FavoriteRestaurantsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.customer.FlagshipHubActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.customer.FlagshipMenuActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.customer.RestaurantMenuActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.customer.ItemCustomizationActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.customer.GroupOrderActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.customer.GroupLobbyActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.customer.GroupSplitActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.customer.CartActivity"
+            android:exported="false" />
+    </application>
 </manifest>
