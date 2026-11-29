@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:padding="20dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/tvSplitTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Group Bill Split"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="12dp" />
+        <TextView
+            android:id="@+id/tvTotalBill"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Total Bill: 180.000 VNĐ"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="12dp" />
+        <RadioGroup
+            android:id="@+id/rgSplitMode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="16dp">
+            <RadioButton
+                android:id="@+id/rbSplitEqual"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:checked="true"
+                android:text="Split Equal" />
+            <RadioButton
+                android:id="@+id/rbByItem"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="By Item" />
+
+        </RadioGroup>
+        <TextView
+            android:id="@+id/tvMemberBreakdown"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="14sp"
+            android:layout_marginBottom="16dp" />
+        <TextView
+            android:id="@+id/tvPerPersonShare"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="16dp" />
+        <TextView
+            android:id="@+id/tvVietQrInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="VietQR: Bank MBBank • Acc 0901234567 • Group Split"
+            android:textSize="13sp"
+            android:layout_marginBottom="20dp" />
+        <Button
+            android:id="@+id/btnConfirmSplit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Confirm and Proceed" />
+
+    </LinearLayout>
+</ScrollView>

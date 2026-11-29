@@ -12,7 +12,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import java.util.Locale
 class GroupLobbyActivity:AppCompatActivity(){
     private lateinit var containerLobbyMembers:LinearLayout
     private lateinit var tvMemberCountHeader:TextView
@@ -54,7 +53,7 @@ class GroupLobbyActivity:AppCompatActivity(){
         btnSimulateJoin.setOnClickListener{
             GroupOrderManager.addPlaceholderMember()
             renderMembers()
-            Toast.makeText(this,"Added placeholder member!",Toast.LENGTH_SHORT).show()
+            Toast.makeText(this,"Added sample member!",Toast.LENGTH_SHORT).show()
         }
         btnAddMyItems.setOnClickListener{
             val intent=Intent(this,RestaurantMenuActivity::class.java)
@@ -63,7 +62,7 @@ class GroupLobbyActivity:AppCompatActivity(){
             startActivity(intent)
         }
         btnLockAndCheckout.setOnClickListener{
-            val intent=Intent(this,CartActivity::class.java)
+            val intent=Intent(this,GroupSplitActivity::class.java)
             intent.putExtra("IS_GROUP_ORDER",true)
             startActivity(intent)
         }
@@ -104,7 +103,7 @@ class GroupLobbyActivity:AppCompatActivity(){
                 layoutParams=LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1f)
             }
             val tvPrice=TextView(this).apply{
-                text="$${String.format(Locale.US,"%.2f",order.price)}"
+                text=formatVnd(order.price)
                 setTextColor(Color.parseColor("#FF6A13"))
                 textSize=14f
                 setTypeface(null,Typeface.BOLD)
@@ -129,6 +128,7 @@ class GroupLobbyActivity:AppCompatActivity(){
             card.addView(tvCustom)
             containerLobbyMembers.addView(card)
         }
-        tvLobbyTotalAmount.text="$${String.format(Locale.US,"%.2f",GroupOrderManager.getTotalAmount())}"
+        tvLobbyTotalAmount.text=formatVnd(GroupOrderManager.getTotalAmount())
     }
+    private fun formatVnd(amount:Double):String="${"%,d".format(amount.toLong()).replace(',','.')} VNĐ"
 }

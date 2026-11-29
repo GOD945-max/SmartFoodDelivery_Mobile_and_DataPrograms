@@ -8,6 +8,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import android.widget.ViewFlipper
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -21,6 +22,17 @@ class DashboardActivity:AppCompatActivity(){
     private lateinit var rvRestaurants:RecyclerView
     private lateinit var bottomNav:BottomNavigationView
 
+    private val addressLauncher=registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ){result->
+        if(result.resultCode==RESULT_OK){
+            val selectedAddress=result.data?.getStringExtra(AddressActivity.EXTRA_SELECTED_ADDRESS)
+            if(!selectedAddress.isNullOrBlank()){
+                tvDeliverAddress.text=selectedAddress
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_dashboard)
@@ -33,7 +45,7 @@ class DashboardActivity:AppCompatActivity(){
 
         val layoutDeliverTo=findViewById<LinearLayout>(R.id.layoutDeliverTo)
         layoutDeliverTo.setOnClickListener{
-            startActivity(Intent(this,AddressActivity::class.java))
+            addressLauncher.launch(Intent(this,AddressActivity::class.java))
         }
 
         val searchBarStub=findViewById<EditText>(R.id.searchBarStub)
@@ -89,13 +101,24 @@ class DashboardActivity:AppCompatActivity(){
             }
         }
     }
-
     private fun loadRestaurants(){
         lifecycleScope.launch{
             try{
                 val lat=10.7756
                 val lng=106.6924
                 tvDeliverAddress.text="Ho Chi Minh, Viet Nam ($lat, $lng)"
+                val sampleRestaurants=listOf(
+                    SampleRestaurant("1","Highlands Coffee - Nguyễn Huệ","Coffee & Tea",45000,15),
+                    SampleRestaurant("2","Cơm Tấm Ba Ghiền","Vietnamese Rice",65000,20),
+                    SampleRestaurant("3","Phở Hòa Pasteur","Noodles",75000,25),
+                    SampleRestaurant("4","Bánh Mì Huynh Hoa","Street Food",58000,15)
+                )
+                rvRestaurants.adapter=SampleRestaurantAdapter(sampleRestaurants){restaurant->
+                    val intent=Intent(this@DashboardActivity,RestaurantMenuActivity::class.java)
+                    intent.putExtra("RESTAURANT_NAME",restaurant.name)
+                    intent.putExtra("IS_GROUP_ORDER",false)
+                    startActivity(intent)
+                }
             }catch(e:Exception){
                 Toast.makeText(this@DashboardActivity,"Failed to load restaurants",Toast.LENGTH_SHORT).show()
             }

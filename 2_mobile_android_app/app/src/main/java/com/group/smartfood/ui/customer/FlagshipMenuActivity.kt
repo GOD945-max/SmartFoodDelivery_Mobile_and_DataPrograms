@@ -11,49 +11,53 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 class FlagshipMenuActivity:AppCompatActivity(){
-    data class MenuItem(val name:String,val desc:String,val price:String)
+    data class MenuItem(val name:String,val desc:String,val priceVnd:Int)
     private val popularItems=listOf(
-        MenuItem("Placeholder Item 1","Placeholder Description","$4.99"),
-        MenuItem("Placeholder Item 2","Placeholder Description","$6.49"),
-        MenuItem("Placeholder Item 3","Placeholder Description","$5.29"),
-        MenuItem("Placeholder Item 4","Placeholder Description","$3.99"),
-        MenuItem("Placeholder Item 5","Placeholder Description","$2.99"),
-        MenuItem("Placeholder Item 6","Placeholder Description","$7.99")
+        MenuItem("Cà Phê Sữa Đá","Traditional roasted Vietnamese iced coffee with condensed milk",39000),
+        MenuItem("Bánh Mì Thịt Nướng","Crispy baguette with grilled pork, herbs, and house sauce",45000),
+        MenuItem("Trà Đào Cam Sả","Chilled peach tea brewed with fresh lemongrass and orange",49000),
+        MenuItem("Gỏi Cuốn Tôm Thịt","Fresh rice paper rolls with shrimp, pork, vermicelli, and peanut dip",42000),
+        MenuItem("Chả Giò Giòn","Crispy fried spring rolls served with sweet and sour fish sauce",38000),
+        MenuItem("Bún Chả Hà Nội","Grilled pork patties and belly with vermicelli and herbs",65000)
     )
     private val signatureItems=listOf(
-        MenuItem("Placeholder Signature 1","Placeholder Description","$9.99"),
-        MenuItem("Placeholder Signature 2","Placeholder Description","$11.49"),
-        MenuItem("Placeholder Signature 3","Placeholder Description","$10.29")
+        MenuItem("Cơm Tấm Sườn Bì Chả","Broken rice with grilled pork chop, shredded skin, and steamed egg",75000),
+        MenuItem("Phở Bò Đặc Biệt","Slow-simmered beef broth with rare steak, brisket, and rice noodles",85000),
+        MenuItem("Mì Quảng Tôm Thịt","Turmeric rice noodles with shrimp, pork, quail egg, and sesame cracker",78000)
     )
     private val comboItems=listOf(
-        MenuItem("Placeholder Combo 1","Placeholder Description","$12.99"),
-        MenuItem("Placeholder Combo 2","Placeholder Description","$18.50"),
-        MenuItem("Placeholder Combo 3","Placeholder Description","$14.25")
+        MenuItem("Combo Sáng Nhanh","1 Bánh Mì Thịt Nướng + 1 Cà Phê Sữa Đá",74000),
+        MenuItem("Combo Nhóm 3 Người","3 Main Dishes + 3 Drinks for group dining",210000),
+        MenuItem("Combo Chiều Thư Giãn","2 Trà Đào Cam Sả + 2 Chả Giò Giòn",155000)
     )
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_flagship_menu)
-        val brandName=intent.getStringExtra("BRAND_NAME")?:"Placeholder Restaurant"
-        val brandInfo=intent.getStringExtra("BRAND_INFO")?:"Placeholder Descriptions"
+        val brandName=intent.getStringExtra("RESTAURANT_NAME")
+            ?:intent.getStringExtra("BRAND_NAME")
+            ?:"Flagship Kitchen"
+        val brandInfo=intent.getStringExtra("BRAND_INFO")
+            ?:"Open Daily • 07:00 - 22:00 • Ho Chi Minh City"
+        val isGroupOrder=intent.getBooleanExtra("IS_GROUP_ORDER",false)
         findViewById<TextView>(R.id.tvMenuBrandName).text=brandName
         findViewById<TextView>(R.id.tvMenuBrandHours).text=brandInfo
         findViewById<TextView>(R.id.btnBackMenu).setOnClickListener{finish()}
-        renderMenuItems(popularItems)
+        renderMenuItems(popularItems,brandName,isGroupOrder)
         val tabPopular=findViewById<Button>(R.id.tabPopular)
         val tabSignature=findViewById<Button>(R.id.tabSignature)
         val tabCombos=findViewById<Button>(R.id.tabCombos)
 
         tabPopular.setOnClickListener{
             highlightTab(tabPopular,tabSignature,tabCombos)
-            renderMenuItems(popularItems)
+            renderMenuItems(popularItems,brandName,isGroupOrder)
         }
         tabSignature.setOnClickListener{
             highlightTab(tabSignature,tabPopular,tabCombos)
-            renderMenuItems(signatureItems)
+            renderMenuItems(signatureItems,brandName,isGroupOrder)
         }
         tabCombos.setOnClickListener{
             highlightTab(tabCombos,tabPopular,tabSignature)
-            renderMenuItems(comboItems)
+            renderMenuItems(comboItems,brandName,isGroupOrder)
         }
     }
     private fun highlightTab(active:Button,other1:Button,other2:Button){
@@ -64,7 +68,7 @@ class FlagshipMenuActivity:AppCompatActivity(){
             it.setTextColor(Color.parseColor("#444444"))
         }
     }
-    private fun renderMenuItems(items:List<MenuItem>){
+    private fun renderMenuItems(items:List<MenuItem>,brandName:String,isGroupOrder:Boolean){
         val container=findViewById<LinearLayout>(R.id.llMenuItemsContainer)
         container.removeAllViews()
         for(item in items){
@@ -96,8 +100,9 @@ class FlagshipMenuActivity:AppCompatActivity(){
                 setTextColor(Color.parseColor("#777777"))
                 setPadding(0,6,16,8)
             }
+            val formattedPrice=formatVnd(item.priceVnd)
             val tvPrice=TextView(this).apply{
-                text=item.price
+                text=formattedPrice
                 textSize=14f
                 setTypeface(null,Typeface.BOLD)
                 setTextColor(Color.parseColor("#FF6A13"))
@@ -114,8 +119,10 @@ class FlagshipMenuActivity:AppCompatActivity(){
                 layoutParams=LinearLayout.LayoutParams(110,110)
                 setOnClickListener{
                     val intent=Intent(this@FlagshipMenuActivity,ItemCustomizationActivity::class.java)
+                    intent.putExtra("RESTAURANT_NAME",brandName)
+                    intent.putExtra("IS_GROUP_ORDER",isGroupOrder)
                     intent.putExtra("ITEM_NAME",currentItem.name)
-                    intent.putExtra("ITEM_PRICE",currentItem.price)
+                    intent.putExtra("ITEM_PRICE",formattedPrice)
                     startActivity(intent)
                 }
             }
@@ -124,4 +131,5 @@ class FlagshipMenuActivity:AppCompatActivity(){
             container.addView(row)
         }
     }
+    private fun formatVnd(amount:Int):String="${"%,d".format(amount).replace(',','.')} VNĐ"
 }

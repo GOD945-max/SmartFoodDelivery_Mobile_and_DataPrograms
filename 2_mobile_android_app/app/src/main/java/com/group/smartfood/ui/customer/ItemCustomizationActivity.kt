@@ -5,8 +5,6 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
 import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -18,9 +16,10 @@ class ItemCustomizationActivity:AppCompatActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_item_customization)
-        val itemName=intent.getStringExtra("ITEM_NAME")?:"Placeholder Item"
-        val itemPrice=intent.getStringExtra("ITEM_PRICE")?:"$0.00"
-        val restaurantName=intent.getStringExtra("RESTAURANT_NAME")?:"Restaurant"
+        val itemName=intent.getStringExtra("ITEM_NAME")?:""
+        val itemPrice=intent.getStringExtra("ITEM_PRICE")?:"0 VNĐ"
+        val restaurantName=intent.getStringExtra("RESTAURANT_NAME")?:""
+        val isGroupOrder=intent.getBooleanExtra("IS_GROUP_ORDER",false)
         findViewById<TextView>(R.id.tvCustomItemName).text=itemName
         findViewById<TextView>(R.id.tvCustomItemPrice).text=itemPrice
         findViewById<TextView>(R.id.btnCloseCustomization).setOnClickListener{finish()}
@@ -51,7 +50,7 @@ class ItemCustomizationActivity:AppCompatActivity(){
                     .setPositiveButton("Clear & Add"){_,_->
                         CartManager.items.clear()
                         CartManager.currentRestaurant=restaurantName
-                        saveItemAndOpenCart(itemName,itemPrice)
+                        saveItemAndOpenCart(itemName,itemPrice,isGroupOrder)
                     }
                     .setNegativeButton("Cancel",null)
                     .show()
@@ -59,15 +58,15 @@ class ItemCustomizationActivity:AppCompatActivity(){
                 if(CartManager.currentRestaurant==null){
                     CartManager.currentRestaurant=restaurantName
                 }
-                saveItemAndOpenCart(itemName,itemPrice)
+                saveItemAndOpenCart(itemName,itemPrice,isGroupOrder)
             }
         }
     }
-    private fun saveItemAndOpenCart(name:String,price:String){
+    private fun saveItemAndOpenCart(name:String,price:String,isGroupOrder:Boolean){
         CartManager.items.add(CartManager.CartItem(name,price,selectedSize,selectedTemp,selectedSugar))
         Toast.makeText(this,"Added $name to Cart!",Toast.LENGTH_SHORT).show()
-
         val intent=Intent(this,CartActivity::class.java)
+        intent.putExtra("IS_GROUP_ORDER",isGroupOrder)
         startActivity(intent)
         finish()
     }

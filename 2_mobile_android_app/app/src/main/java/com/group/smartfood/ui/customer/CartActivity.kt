@@ -45,15 +45,16 @@ class CartActivity:AppCompatActivity(){
         if(CartManager.items.isEmpty()){
             tvEmpty.visibility=View.VISIBLE
             scrollView.visibility=View.GONE
-            findViewById<TextView>(R.id.tvCartTotal).text="$0.00"
+            findViewById<TextView>(R.id.tvCartTotal).text=formatVnd(0L)
             CartManager.currentRestaurant=null
             return
         }
         tvEmpty.visibility=View.GONE
         scrollView.visibility=View.VISIBLE
-        var totalPrice=0.0
+        var totalPrice=0L
         for(cartItem in CartManager.items){
-            val cleanPrice=cartItem.price.replace("$","").toDoubleOrNull()?:0.0
+            val digitsOnly=cartItem.price.filter{it.isDigit()}
+            val cleanPrice=digitsOnly.toLongOrNull()?:0L
             totalPrice+=(cleanPrice*cartItem.qty)
             val card=LinearLayout(this).apply{
                 orientation=LinearLayout.VERTICAL
@@ -146,6 +147,7 @@ class CartActivity:AppCompatActivity(){
             card.addView(row)
             container.addView(card)
         }
-        findViewById<TextView>(R.id.tvCartTotal).text=String.format("$%.2f",totalPrice)
+        findViewById<TextView>(R.id.tvCartTotal).text=formatVnd(totalPrice)
     }
+    private fun formatVnd(amount:Long):String="${"%,d".format(amount).replace(',','.')} VNĐ"
 }

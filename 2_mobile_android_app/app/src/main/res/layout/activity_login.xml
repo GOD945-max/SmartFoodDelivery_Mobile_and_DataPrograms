@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:padding="24dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center_vertical">
+        <TextView
+            android:id="@+id/tvLoginTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="SmartFood Login"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="20dp" />
+        <EditText
+            android:id="@+id/etUsername"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Username"
+            android:inputType="text"
+            android:layout_marginBottom="12dp" />
+        <EditText
+            android:id="@+id/etPassword"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Password"
+            android:inputType="textPassword"
+            android:layout_marginBottom="16dp" />
+        <Button
+            android:id="@+id/btnLogin"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Login"
+            android:layout_marginBottom="20dp" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Quick Demo Accounts"
+            android:textStyle="bold"
+            android:layout_marginBottom="8dp" />
+        <Button
+            android:id="@+id/btnDemoCustomer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Demo: khach_trung (Customer)"
+            android:layout_marginBottom="8dp" />
+        <Button
+            android:id="@+id/btnDemoMerchant"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Demo: chuquan_highlands (Merchant)"
+            android:layout_marginBottom="8dp" />
+        <Button
+            android:id="@+id/btnDemoShipper"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Demo: shipper_nam (Shipper)"
+            android:layout_marginBottom="16dp" />
+        <Button
+            android:id="@+id/btnGoRegister"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Create an Account (Register)" />
+
+    </LinearLayout>
+</ScrollView>
