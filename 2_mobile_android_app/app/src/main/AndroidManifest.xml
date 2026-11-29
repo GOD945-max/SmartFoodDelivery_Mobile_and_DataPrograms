@@ -40,9 +40,20 @@
             </intent-filter>
         </activity>
 
+        <!-- Cụm màn hình Khách (Đợt 1 - 2) -->
         <activity android:name=".tv5.Tv5ScreenActivity" android:exported="false"
             android:theme="@style/Theme.SmartFoodDelivery.TV5" />
         <activity android:name=".tv5.Tv5GalleryActivity" android:exported="false"
+            android:theme="@style/Theme.SmartFoodDelivery.TV5" />
+
+        <!-- Cụm màn hình Chủ quán / Shipper / Phần cứng (Đợt 3) -->
+        <activity android:name=".tv5.PartnerMainActivity" android:exported="true"
+            android:theme="@style/Theme.SmartFoodDelivery.TV5" />
+        <activity android:name=".tv5.MenuManageActivity" android:exported="false"
+            android:theme="@style/Theme.SmartFoodDelivery.TV5" />
+        <activity android:name=".tv5.MapTrackingActivity" android:exported="false"
+            android:theme="@style/Theme.SmartFoodDelivery.TV5" />
+        <activity android:name=".tv5.QrScannerActivity" android:exported="false"
             android:theme="@style/Theme.SmartFoodDelivery.TV5" />
     </application>
 
