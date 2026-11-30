@@ -3,17 +3,17 @@
     <item
         android:id="@+id/nav_home"
         android:icon="@android:drawable/ic_menu_compass"
-        android:title="Dashboard" />
+        android:title="Trang chủ" />
     <item
         android:id="@+id/nav_orders"
         android:icon="@android:drawable/ic_menu_recent_history"
-        android:title="Orders" />
+        android:title="Đơn hàng" />
     <item
         android:id="@+id/nav_group"
         android:icon="@android:drawable/ic_menu_my_calendar"
-        android:title="Group Orders" />
+        android:title="Đặt nhóm" />
     <item
         android:id="@+id/nav_cart"
         android:icon="@android:drawable/ic_menu_manage"
-        android:title="Cart" />
+        android:title="Giỏ hàng" />
 </menu>
