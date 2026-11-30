@@ -50,6 +50,9 @@
         <activity
             android:name=".ui.auth.RegisterActivity"
             android:exported="false" />
+        <activity
+            android:name=".ui.auth.PartnerHandoffActivity"
+            android:exported="false" />
 
         <activity
             android:name=".ui.customer.OnboardingActivity"
@@ -89,6 +92,9 @@
             android:exported="false" />
         <activity
             android:name=".ui.customer.CartActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.customer.CustomerOrdersActivity"
             android:exported="false" />
     </application>
 </manifest>

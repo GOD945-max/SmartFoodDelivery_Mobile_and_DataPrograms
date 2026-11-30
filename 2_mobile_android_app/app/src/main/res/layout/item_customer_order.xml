@@ -1,0 +1,273 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/cardOrderRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="12dp"
+    android:background="@drawable/bg_tv4_card"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <!-- Top Row: Order ID + Status Badge -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvOrderId"
+                style="@style/TV4.Title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Đơn #101" />
+
+            <TextView
+                android:id="@+id/tvOrderMeta"
+                style="@style/TV4.Muted"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Highlands Coffee • 29/11 14:30" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvOrderStatusBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_tv4_badge_orange"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="5dp"
+            android:text="Chờ quán xác nhận"
+            android:textColor="@color/brand_primary"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- 5-step Progress Bar -->
+    <LinearLayout
+        android:id="@+id/layoutProgressSteps"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <View
+                android:id="@+id/stepDot0"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:background="@drawable/bg_tv4_chip_active" />
+
+            <View
+                android:id="@+id/stepBar0"
+                android:layout_width="0dp"
+                android:layout_height="3dp"
+                android:layout_weight="1"
+                android:background="@color/divider_light" />
+
+            <View
+                android:id="@+id/stepDot1"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:background="@drawable/bg_tv4_chip_inactive" />
+
+            <View
+                android:id="@+id/stepBar1"
+                android:layout_width="0dp"
+                android:layout_height="3dp"
+                android:layout_weight="1"
+                android:background="@color/divider_light" />
+
+            <View
+                android:id="@+id/stepDot2"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:background="@drawable/bg_tv4_chip_inactive" />
+
+            <View
+                android:id="@+id/stepBar2"
+                android:layout_width="0dp"
+                android:layout_height="3dp"
+                android:layout_weight="1"
+                android:background="@color/divider_light" />
+
+            <View
+                android:id="@+id/stepDot3"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:background="@drawable/bg_tv4_chip_inactive" />
+
+            <View
+                android:id="@+id/stepBar3"
+                android:layout_width="0dp"
+                android:layout_height="3dp"
+                android:layout_weight="1"
+                android:background="@color/divider_light" />
+
+            <View
+                android:id="@+id/stepDot4"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:background="@drawable/bg_tv4_chip_inactive" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/stepLabel0"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Chờ"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp" />
+
+            <TextView
+                android:id="@+id/stepLabel1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="Nhận"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp" />
+
+            <TextView
+                android:id="@+id/stepLabel2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="Nấu"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp" />
+
+            <TextView
+                android:id="@+id/stepLabel3"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="Giao"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp" />
+
+            <TextView
+                android:id="@+id/stepLabel4"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="end"
+                android:text="Xong"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvOrderCancelledNotice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_tv4_badge_gray"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="6dp"
+        android:text="Đơn hàng đã bị hủy — tồn kho &amp; voucher đã được hoàn trả."
+        android:textColor="@color/status_error"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginVertical="12dp"
+        android:background="@color/divider_light" />
+
+    <!-- Items Summary & Total -->
+    <TextView
+        android:id="@+id/tvOrderItemsSummary"
+        style="@style/TV4.Body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:text="1x Trà Sen Vàng (Đặc Biệt)" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tvOrderAddressShort"
+            style="@style/TV4.Muted"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="📍 Quận 1, TP.HCM" />
+
+        <TextView
+            android:id="@+id/tvOrderTotalAmount"
+            style="@style/TV4.Title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="64.000 đ"
+            android:textColor="@color/brand_primary" />
+    </LinearLayout>
+
+    <!-- Actions -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnOrderDetailQr"
+            style="@style/TV4.Button.Primary"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:minHeight="44dp"
+            android:paddingHorizontal="12dp"
+            android:text="Chi tiết &amp; Mã QR"
+            android:textSize="13sp"
+            app:cornerRadius="22dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCancelOrder"
+            style="@style/TV4.Button.Outline"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_marginStart="8dp"
+            android:minHeight="44dp"
+            android:paddingHorizontal="14dp"
+            android:text="Hủy đơn hàng"
+            android:textColor="@color/status_error"
+            android:textSize="13sp"
+            app:cornerRadius="22dp"
+            app:strokeColor="@color/status_error" />
+    </LinearLayout>
+</LinearLayout>
