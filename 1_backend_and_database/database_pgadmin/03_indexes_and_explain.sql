@@ -81,7 +81,7 @@ BEGIN
         (
             'khach_trung',
             '$2b$10$N9qo8uLOickgx2ZMRZoMyeapvT9gqHHhU1pKuMj2cpskE48fM3Kwy',
-            'Nguyễn Quốc Trung', '0901234561', 'CUSTOMER', 1250, 'GOLD',
+            'Nguyễn Đức Trung', '0901234561', 'CUSTOMER', 1250, 'GOLD',
             '[{"label": "Nhà riêng", "address": "123 Nguyễn Thị Minh Khai, Quận 1, TP.HCM", "lat": 10.7756, "lng": 106.6924}, {"label": "Công ty", "address": "Bitexco Financial Tower, 2 Hải Triều, Quận 1, TP.HCM", "lat": 10.7717, "lng": 106.7044}]'::jsonb,
             ARRAY[1, 2, 3]
         ),
