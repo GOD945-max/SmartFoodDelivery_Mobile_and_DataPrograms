@@ -176,7 +176,7 @@ class Tv4CoreLogicTest {
               "user_id": 1,
               "id": 1,
               "username": "khach_trung",
-              "full_name": "Nguyễn Quốc Trung",
+              "full_name": "Nguyễn Đức Trung",
               "phone": "0901234561",
               "role": "CUSTOMER",
               "restaurant_id": null,
@@ -185,7 +185,7 @@ class Tv4CoreLogicTest {
               "user": {
                 "id": 1,
                 "username": "khach_trung",
-                "full_name": "Nguyễn Quốc Trung",
+                "full_name": "Nguyễn Đức Trung",
                 "phone": "0901234561",
                 "role": "CUSTOMER",
                 "restaurant_id": null,
@@ -323,7 +323,7 @@ class Tv4CoreLogicTest {
                   "delivery_lat": 10.7756,
                   "delivery_lng": 106.6924,
                   "created_at": "2026-11-29T10:15:00.000Z",
-                  "customer_name": "Nguyễn Quốc Trung",
+                  "customer_name": "Nguyễn Đức Trung",
                   "items": [
                     {
                       "id": 101,

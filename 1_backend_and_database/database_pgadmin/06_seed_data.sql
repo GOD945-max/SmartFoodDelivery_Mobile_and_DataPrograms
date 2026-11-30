@@ -40,7 +40,7 @@ INSERT INTO users (
 (
     'khach_trung',
     '$2b$10$N9qo8uLOickgx2ZMRZoMyeapvT9gqHHhU1pKuMj2cpskE48fM3Kwy',
-    'Nguyễn Quốc Trung',
+    'Nguyễn Đức Trung',
     '0901234561',
     'CUSTOMER',
     1250,
