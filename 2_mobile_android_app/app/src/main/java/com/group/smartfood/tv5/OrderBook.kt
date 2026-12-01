@@ -47,7 +47,9 @@ internal class OrderBook(val prefs: SharedPreferences, private val live: Boolean
     fun quote(cart: JSONObject, voucher: String): JSONObject {
         val items = cart.getJSONArray("items").objects()
         require(items.isNotEmpty() && items.all { it.getInt("quantity") > 0 && it.getLong("unit_price") >= 0 })
-        val subtotal = items.sumOf { Math.multiplyExact(it.getLong("unit_price"), it.getLong("quantity")) }
+        val subtotal = items.sumOf {
+            Math.multiplyExact(it.getLong("unit_price") + it.optLong("extra_price", 0L), it.getLong("quantity"))
+        }
         val shipping = cart.optLong("delivery_fee", 15000)
         val discount = if (live) {
             if (voucher.isNotBlank() && value("voucherSubtotal").toLongOrNull()==subtotal)
@@ -68,7 +70,8 @@ internal class OrderBook(val prefs: SharedPreferences, private val live: Boolean
 
 
 internal fun applyServerOrder(row: JSONObject, local: JSONObject): JSONObject {
-    fun amount(key: String) = row.get(key).toString().toBigDecimal().longValueExact()
+    fun amount(key: String) = row.get(key).toString().toBigDecimal()
+        .setScale(0, java.math.RoundingMode.HALF_UP).toLong()
     val destination = JSONObject().put("address", row.getString("delivery_address"))
         .put("lat", row.opt("delivery_lat")).put("lng", row.opt("delivery_lng"))
     return local.put("id", row.get("id").toString()).put("status", row.getString("order_status"))

@@ -11,6 +11,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import com.google.android.gms.location.LocationServices
+import com.group.smartfood.utils.AppConfig
 import com.group.smartfood.utils.SocketManager
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -27,17 +28,21 @@ class MapTrackingActivity : AppCompatActivity() {
     private var socketManager: SocketManager? = null
 
     // Tọa độ mặc định tại Quận 1, TP.HCM
-    private var currentLat = 10.776889
-    private var currentLng = 106.700806
+    private var currentLat = AppConfig.DEFAULT_LAT
+    private var currentLng = AppConfig.DEFAULT_LNG
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Configuration.getInstance().userAgentValue = packageName
         orderId = intent.getIntExtra("order_id", 0)
 
-        val prefs = getSharedPreferences("smartfood_prefs", MODE_PRIVATE)
-        val baseUrl = prefs.getString("base_url", "http://10.0.2.2:3000") ?: "http://10.0.2.2:3000"
-        val jwt = prefs.getString("jwt_token", "") ?: ""
+        val prefs = getSharedPreferences(AppConfig.PREFS_NAME, MODE_PRIVATE)
+        val baseUrl = prefs.getString("base_url", AppConfig.BASE_URL) ?: AppConfig.BASE_URL
+        val jwt = prefs.getString(AppConfig.KEY_JWT_TOKEN, "") ?: ""
+        val role = prefs.getString(AppConfig.KEY_USER_ROLE, "") ?: ""
+        if (role != "SHIPPER") {
+            Toast.makeText(this, "Cảnh báo: Cần đăng nhập bằng tài khoản SHIPPER để phát GPS!", Toast.LENGTH_LONG).show()
+        }
         socketManager = SocketManager(baseUrl, jwt)
 
         val root = LinearLayout(this).apply {
@@ -125,7 +130,23 @@ class MapTrackingActivity : AppCompatActivity() {
         mapView.invalidate()
 
         tvCoords.text = "Đơn #$orderId • Đã phát Socket: %.5f, %.5f".format(lat, lng)
-        socketManager?.emitShipperLocation(orderId, lat, lng)
+        socketManager?.emitShipperLocation(orderId, lat, lng) { ok, err ->
+            if (!ok && !err.isNullOrBlank()) {
+                runOnUiThread {
+                    Toast.makeText(this, "Socket từ chối: $err", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 101 && grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
+            fetchRealGps()
+        } else if (requestCode == 101) {
+            pushLocationToSocket(currentLat, currentLng)
+            Toast.makeText(this, "Chưa cấp quyền GPS, dùng tọa độ mẫu TP.HCM", Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onResume() {

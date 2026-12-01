@@ -47,7 +47,9 @@
             android:theme="@style/Theme.SmartFoodDelivery.TV5" />
 
         <!-- Cụm màn hình Chủ quán / Shipper / Phần cứng (Đợt 3) -->
-        <activity android:name=".tv5.PartnerMainActivity" android:exported="true"
+        <activity android:name=".tv5.PartnerMainActivity" android:exported="false"
+            android:theme="@style/Theme.SmartFoodDelivery.TV5" />
+        <activity android:name=".tv5.ShipperMainActivity" android:exported="false"
             android:theme="@style/Theme.SmartFoodDelivery.TV5" />
         <activity android:name=".tv5.MenuManageActivity" android:exported="false"
             android:theme="@style/Theme.SmartFoodDelivery.TV5" />

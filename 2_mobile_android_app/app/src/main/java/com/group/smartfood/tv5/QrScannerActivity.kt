@@ -1,10 +1,16 @@
 package com.group.smartfood.tv5
 
+import android.Manifest
+import android.app.AlertDialog
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import com.group.smartfood.data.api.RetrofitClient
 import com.group.smartfood.data.api.requestBody
+import com.group.smartfood.utils.AppConfig
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import okhttp3.ResponseBody
@@ -16,6 +22,15 @@ import retrofit2.Response
 class QrScannerActivity : AppCompatActivity() {
 
     private var orderId: String = "0"
+
+    private val cameraPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            startScan()
+        } else {
+            Toast.makeText(this, "Cần quyền Camera để quét mã QR", Toast.LENGTH_LONG).show()
+            finish()
+        }
+    }
 
     private val barcodeLauncher = registerForActivityResult(ScanContract()) { result ->
         if (result.contents == null) {
@@ -30,6 +45,14 @@ class QrScannerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         orderId = intent.getStringExtra("order_id") ?: intent.getIntExtra("order_id", 0).toString()
 
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            startScan()
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun startScan() {
         barcodeLauncher.launch(ScanOptions().apply {
             setDesiredBarcodeFormats(ScanOptions.QR_CODE)
             setPrompt("Đưa mã QR trên máy Khách vào khung quét")
@@ -39,17 +62,26 @@ class QrScannerActivity : AppCompatActivity() {
     }
 
     private fun verifyQrToken(scannedToken: String) {
-        val token = if (scannedToken.trim().startsWith("{")) {
-            JSONObject(scannedToken).optString("qr_verify_token", scannedToken)
+        val raw = scannedToken.trim()
+        val token = if (raw.startsWith("{")) {
+            try {
+                val obj = JSONObject(raw)
+                obj.optString("qr_verify_token").ifBlank { obj.optString("qr_token", raw) }
+            } catch (_: Exception) {
+                raw
+            }
         } else {
-            scannedToken.trim()
+            raw
         }
 
-        val prefs = getSharedPreferences("smartfood_prefs", MODE_PRIVATE)
-        val baseUrl = prefs.getString("base_url", "http://10.0.2.2:3000") ?: "http://10.0.2.2:3000"
-        val jwt = prefs.getString("jwt_token", "") ?: ""
+        val prefs = getSharedPreferences(AppConfig.PREFS_NAME, MODE_PRIVATE)
+        val baseUrl = prefs.getString("base_url", AppConfig.BASE_URL) ?: AppConfig.BASE_URL
+        val jwt = prefs.getString(AppConfig.KEY_JWT_TOKEN, "") ?: ""
 
-        val body = JSONObject().apply { put("qr_verify_token", token) }
+        val body = JSONObject().apply {
+            put("qr_verify_token", token)
+            put("qr_token", token)
+        }
         RetrofitClient.create(baseUrl, jwt).verifyQr(orderId, body.requestBody()).enqueue(object : Callback<ResponseBody> {
             override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
                 if (response.isSuccessful) {
@@ -57,13 +89,25 @@ class QrScannerActivity : AppCompatActivity() {
                     setResult(RESULT_OK)
                     finish()
                 } else {
-                    Toast.makeText(this@QrScannerActivity, "Mã QR không hợp lệ (${response.code()})", Toast.LENGTH_LONG).show()
+                    val err = response.errorBody()?.string().orEmpty()
+                    showErrorDialog("Mã QR không hợp lệ (${response.code()})", err.ifBlank { "Vui lòng kiểm tra lại mã QR của đơn #$orderId." })
                 }
             }
 
             override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
-                Toast.makeText(this@QrScannerActivity, "Lỗi mạng: ${t.message}", Toast.LENGTH_SHORT).show()
+                showErrorDialog("Lỗi mạng", t.message ?: "Không kết nối được máy chủ")
             }
         })
+    }
+
+    private fun showErrorDialog(title: String, msg: String) {
+        if (isFinishing || isDestroyed) return
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(msg)
+            .setPositiveButton("Quét lại") { _, _ -> startScan() }
+            .setNegativeButton("Đóng") { _, _ -> finish() }
+            .setCancelable(false)
+            .show()
     }
 }

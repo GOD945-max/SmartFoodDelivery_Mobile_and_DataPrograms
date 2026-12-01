@@ -13,6 +13,7 @@ import android.widget.*
 import androidx.fragment.app.Fragment
 import com.group.smartfood.data.api.RetrofitClient
 import com.group.smartfood.data.api.requestBody
+import com.group.smartfood.utils.AppConfig
 import okhttp3.ResponseBody
 import org.json.JSONArray
 import org.json.JSONObject
@@ -83,10 +84,15 @@ class PartnerOrdersFragment : Fragment() {
         return root
     }
 
-    private fun getApi() = requireContext().getSharedPreferences("smartfood_prefs", Context.MODE_PRIVATE).let { prefs ->
-        val baseUrl = prefs.getString("base_url", "http://10.0.2.2:3000") ?: "http://10.0.2.2:3000"
-        val jwt = prefs.getString("jwt_token", "") ?: ""
+    private fun getApi() = requireContext().getSharedPreferences(AppConfig.PREFS_NAME, Context.MODE_PRIVATE).let { prefs ->
+        val baseUrl = prefs.getString("base_url", AppConfig.BASE_URL) ?: AppConfig.BASE_URL
+        val jwt = prefs.getString(AppConfig.KEY_JWT_TOKEN, "") ?: ""
         RetrofitClient.create(baseUrl, jwt)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        reloadOrders()
     }
 
     fun reloadOrders() {
@@ -151,27 +157,31 @@ class PartnerOrdersFragment : Fragment() {
 
             val actionRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
             when (status) {
-                "PENDING" -> actionRow.addView(Button(ctx).apply {
-                    text = "Nhận đơn"
-                    setOnClickListener { updateStatus(orderId, "ACCEPTED", null) }
-                })
-                "ACCEPTED" -> actionRow.addView(Button(ctx).apply {
-                    text = "Đang nấu"
-                    setOnClickListener { updateStatus(orderId, "COOKING", null) }
-                })
+                "PENDING" -> {
+                    actionRow.addView(Button(ctx).apply {
+                        text = "Nhận đơn"
+                        setOnClickListener { updateStatus(orderId, "ACCEPTED", null) }
+                    })
+                    actionRow.addView(Button(ctx).apply {
+                        text = "Hủy đơn"
+                        setOnClickListener { confirmCancelOrder(orderId) }
+                    })
+                }
+                "ACCEPTED" -> {
+                    actionRow.addView(Button(ctx).apply {
+                        text = "Đang nấu"
+                        setOnClickListener { updateStatus(orderId, "COOKING", null) }
+                    })
+                    actionRow.addView(Button(ctx).apply {
+                        text = "Hủy đơn"
+                        setOnClickListener { confirmCancelOrder(orderId) }
+                    })
+                }
                 "COOKING" -> actionRow.addView(Button(ctx).apply {
                     text = "Giao Shipper"
                     setOnClickListener { promptShipperAndDeliver(orderId) }
                 })
                 "DELIVERING" -> {
-                    actionRow.addView(Button(ctx).apply {
-                        text = "GPS Shipper"
-                        setOnClickListener {
-                            startActivity(Intent(ctx, MapTrackingActivity::class.java).apply {
-                                putExtra("order_id", orderId.toIntOrNull() ?: 0)
-                            })
-                        }
-                    })
                     actionRow.addView(Button(ctx).apply {
                         text = "Quét QR"
                         setOnClickListener {
@@ -187,23 +197,46 @@ class PartnerOrdersFragment : Fragment() {
         }
     }
 
+    private fun confirmCancelOrder(orderId: String) {
+        val ctx = requireContext()
+        val input = EditText(ctx).apply {
+            hint = "Lý do hủy đơn"
+            setText("Quán tạm hết món")
+        }
+        AlertDialog.Builder(ctx)
+            .setTitle("Hủy đơn #$orderId")
+            .setView(input)
+            .setPositiveButton("Xác nhận hủy") { _, _ ->
+                val reason = input.text.toString().trim().ifEmpty { "Chủ quán hủy đơn" }
+                updateStatus(orderId, "CANCELLED", null, reason)
+            }
+            .setNegativeButton("Đóng", null)
+            .show()
+    }
+
     private fun promptShipperAndDeliver(orderId: String) {
         val ctx = requireContext()
-        val input = EditText(ctx).apply { setText("shipper_nam") }
+        val input = EditText(ctx).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            hint = "Nhập ID Shipper (VD: 8 = shipper_nam)"
+            setText("8")
+        }
         AlertDialog.Builder(ctx)
             .setTitle("Gán Shipper giao đơn #$orderId")
             .setView(input)
             .setPositiveButton("Xác nhận") { _, _ ->
-                updateStatus(orderId, "DELIVERING", input.text.toString().trim().ifEmpty { "shipper_nam" })
+                val shipperId = input.text.toString().trim().toIntOrNull() ?: 8
+                updateStatus(orderId, "DELIVERING", shipperId)
             }
             .setNegativeButton("Hủy", null)
             .show()
     }
 
-    private fun updateStatus(orderId: String, nextStatus: String, shipperName: String?) {
+    private fun updateStatus(orderId: String, nextStatus: String, shipperId: Int?, reason: String? = null) {
         val json = JSONObject().apply {
-            put("status", nextStatus)
-            if (!shipperName.isNullOrBlank()) put("shipper_name", shipperName)
+            put("new_status", nextStatus)
+            if (shipperId != null) put("shipper_id", shipperId)
+            if (!reason.isNullOrBlank()) put("reason", reason)
         }
         getApi().updateStatus(orderId, json.requestBody()).enqueue(object : Callback<ResponseBody> {
             override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {

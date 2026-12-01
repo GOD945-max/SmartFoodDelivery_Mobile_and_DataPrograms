@@ -32,7 +32,20 @@ import java.util.concurrent.Executors
 internal class CustomerFlow(private val a: Tv5ScreenActivity, private val screen: Int) {
     private val intent = a.intent
     private val live = intent.hasExtra("api_base_url")
-    private val book = OrderBook(a.getSharedPreferences(if (live) "tv5_user_" + intent.getIntExtra("customer_id",0) else "tv5_demo",0), live)
+    private val book = OrderBook(a.getSharedPreferences(if (live) "tv5_user_" + intent.getIntExtra("customer_id",0) else "tv5_demo",0), live).also { b ->
+        val extAddr = intent.getStringExtra("delivery_address")?.trim().orEmpty()
+        val extLat = intent.getDoubleExtra("delivery_lat", Double.NaN)
+        val extLng = intent.getDoubleExtra("delivery_lng", Double.NaN)
+        if (extAddr.isNotBlank() && extLat in -90.0..90.0 && extLng in -180.0..180.0) {
+            val current = b.address()
+            if (current.optString("address") != extAddr) {
+                b.addAddress(
+                    JSONObject().put("name", "Địa chỉ từ giỏ hàng").put("address", extAddr)
+                        .put("lat", extLat).put("lng", extLng).put("confirmedGps", true).put("source", "TV4")
+                )
+            }
+        }
+    }
     private val api by lazy { RetrofitClient.create(intent.getStringExtra("api_base_url").orEmpty(), intent.getStringExtra("jwt").orEmpty()) }
     private val cart get() = intent.getStringExtra("cart_json")?.let(::JSONObject) ?: book.sampleCart()
     private val draft get() = book.quote(cart, when(val saved=book.value("voucher", if(live) "" else "FOODFLOW20")) {
@@ -103,6 +116,23 @@ internal class CustomerFlow(private val a: Tv5ScreenActivity, private val screen
     }
     private fun nav() {
             footer.orientation = LinearLayout.HORIZONTAL
+
+            val homeTab = button("Trang chủ", footer) {
+                val dashboardClass = runCatching {
+                    Class.forName("com.group.smartfood.ui.home.DashboardActivity")
+                }.getOrNull()
+                if (dashboardClass != null) {
+                    a.startActivity(Intent(a, dashboardClass).apply {
+                        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    })
+                }
+                a.finish()
+            }
+            homeTab.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            homeTab.minWidth = 0
+            homeTab.minimumWidth = 0
+            homeTab.setPadding(dp(2), 0, dp(2), 0)
+            homeTab.textSize = 12f
 
             val tabs = listOf(
                 "Đặt món" to 16,
@@ -239,7 +269,11 @@ internal class CustomerFlow(private val a: Tv5ScreenActivity, private val screen
             val q=draft
             runApi(api.vouchers(q.getInt("restaurant_id"),q.getLong("subtotal"),q.getLong("delivery_fee"))) { reply ->
                 if(active) reply.getJSONArray("data").objects().filter { it.optBoolean("is_eligible") }
-                    .forEach { choose(it.getString("code"),it.optLong("estimated_saving")) }
+                    .forEach {
+                        val saving = it.optString("estimated_saving", "0").toBigDecimalOrNull()
+                            ?.setScale(0, java.math.RoundingMode.HALF_UP)?.toLong() ?: 0L
+                        choose(it.getString("code"), saving)
+                    }
             }
         } else OrderBook.demoCodes.forEach { choose(it,0) }
     }
@@ -309,8 +343,7 @@ internal class CustomerFlow(private val a: Tv5ScreenActivity, private val screen
         book.orders().find { it.optString("request")==key }?.let { placed(it);return }
         val method=book.value("method","COD").takeIf { it == "VIETQR" } ?: "COD"
         val destination=q.getJSONObject("destination")
-        if (live && (!destination.optBoolean("confirmedGps") ||
-                    destination.optString("address").isBlank() ||
+        if (live && (destination.optString("address").isBlank() ||
                     destination.optDouble("lat") !in -90.0..90.0 ||
                     destination.optDouble("lng") !in -180.0..180.0)) {
             message("Anh cần chọn vị trí GPS và xác nhận địa chỉ giao hàng.")
@@ -324,10 +357,12 @@ internal class CustomerFlow(private val a: Tv5ScreenActivity, private val screen
         fun persist(reply:JSONObject){
             val orderId=reply.get("id").toString()
             require(orderId.isNotBlank() && orderId!="null")
+            val totalAmount = reply.get("total_amount").toString().toBigDecimal()
+                .setScale(0, java.math.RoundingMode.HALF_UP).toLong()
             q.put("schedule",if(live)"Giao ngay" else book.value("schedule","Giao ngay")).put("id",orderId).put("request",key).put("method",method)
                 .put("payment",if(method=="COD") "Thu khi giao" else "Chờ thanh toán")
                 .put("status",reply.optString("order_status","PENDING")).put("created",System.currentTimeMillis())
-                .put("total",reply.getLong("total_amount")).put("token",reply.optString("qr_verify_token",""))
+                .put("total",totalAmount).put("token",reply.optString("qr_verify_token",""))
             if (live) applyServerOrder(reply,q)
             book.put(q);placed(q)
         }
@@ -410,6 +445,15 @@ internal class CustomerFlow(private val a: Tv5ScreenActivity, private val screen
                         view.invalidate()
                     }
                 } }
+                socket.listenOrderStatus(o.getString("id").toIntOrNull()) { _, newStatus ->
+                    a.runOnUiThread {
+                        if (active && newStatus.isNotBlank() && o.optString("status") != newStatus) {
+                            o.put("status", newStatus)
+                            book.put(o)
+                            render()
+                        }
+                    }
+                }
             }
         }
         if(live)button("Cập nhật từ máy chủ"){refresh(o)}
@@ -674,14 +718,13 @@ internal class CustomerFlow(private val a: Tv5ScreenActivity, private val screen
         handler.removeCallbacks(timeout);listener?.let{runCatching{locations.removeUpdates(it)}};listener=null
     }
     private fun fallback(reason:String){
-        if (live) { message("$reason. Hãy thử lấy lại vị trí GPS."); return }
         AlertDialog.Builder(a).setTitle(reason).setMessage("Dùng điểm mẫu Quận 1 (10.7756, 106.6924) để thử luồng giao hàng?")
             .setNegativeButton("Giữ địa chỉ",null).setPositiveButton("Dùng điểm mẫu"){_,_->savePoint(10.7756,106.6924,"Điểm mẫu Quận 1")}.show()
     }
     private fun savePoint(lat:Double,lng:Double,source:String){
         val coords=String.format(java.util.Locale.US,"%.5f, %.5f",lat,lng)
         prompt("Địa chỉ giao tại "+coords,coords){s->
-            book.addAddress(JSONObject().put("name",source).put("address",s).put("lat",lat).put("lng",lng).put("confirmedGps",live).put("source",source));render()
+            book.addAddress(JSONObject().put("name",source).put("address",s).put("lat",lat).put("lng",lng).put("confirmedGps",true).put("source",source));render()
         }
     }
     @android.annotation.SuppressLint("MissingPermission")

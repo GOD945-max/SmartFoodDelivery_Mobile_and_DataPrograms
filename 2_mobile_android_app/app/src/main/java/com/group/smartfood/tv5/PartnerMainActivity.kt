@@ -1,15 +1,20 @@
 package com.group.smartfood.tv5
 
+import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
 import com.group.smartfood.data.api.RetrofitClient
 import com.group.smartfood.data.api.requestBody
+import com.group.smartfood.utils.AppConfig
 import com.group.smartfood.utils.NotificationHelper
 import com.group.smartfood.utils.SocketManager
 import okhttp3.ResponseBody
@@ -21,7 +26,7 @@ import retrofit2.Response
 class PartnerMainActivity : AppCompatActivity() {
 
     private var restaurantId: Int = 1
-    private var baseUrl: String = "http://10.0.2.2:3000"
+    private var baseUrl: String = AppConfig.BASE_URL
     private var jwtToken: String = ""
     private lateinit var fragmentContainer: FrameLayout
     private lateinit var tvTitle: TextView
@@ -29,15 +34,31 @@ class PartnerMainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        restaurantId = intent.getIntExtra("restaurant_id", 1)
-        baseUrl = intent.getStringExtra("api_base_url") ?: "http://10.0.2.2:3000"
-        jwtToken = intent.getStringExtra("jwt").orEmpty()
+        val prefs = getSharedPreferences(AppConfig.PREFS_NAME, MODE_PRIVATE)
+        val savedRole = prefs.getString(AppConfig.KEY_USER_ROLE, "") ?: ""
+        restaurantId = intent.getIntExtra(
+            "restaurant_id",
+            prefs.getInt(AppConfig.KEY_RESTAURANT_ID, 1).takeIf { it > 0 } ?: 1
+        )
+        baseUrl = intent.getStringExtra("api_base_url")
+            ?: prefs.getString("base_url", AppConfig.BASE_URL)
+            ?: AppConfig.BASE_URL
+        jwtToken = intent.getStringExtra("jwt")
+            ?: if (savedRole == "RESTAURANT") prefs.getString(AppConfig.KEY_JWT_TOKEN, "").orEmpty() else ""
 
-        // Lưu đồng bộ vào prefs để các màn con đọc được
-        getSharedPreferences("smartfood_prefs", MODE_PRIVATE).edit()
+        // Lưu đồng bộ vào AppConfig.PREFS_NAME để các màn con đọc được
+        prefs.edit()
             .putString("base_url", baseUrl)
-            .putString("jwt_token", jwtToken)
+            .apply {
+                if (jwtToken.isNotBlank()) {
+                    putString(AppConfig.KEY_JWT_TOKEN, jwtToken)
+                    putInt(AppConfig.KEY_RESTAURANT_ID, restaurantId)
+                    putString(AppConfig.KEY_USER_ROLE, "RESTAURANT")
+                }
+            }
             .apply()
+
+        requestNotificationPermissionIfNeeded()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -115,15 +136,23 @@ class PartnerMainActivity : AppCompatActivity() {
         }
     }
 
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 201)
+        }
+    }
+
     private fun showPartnerLoginDialog() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(40, 20, 40, 10)
         }
         val edtUrl = EditText(this).apply { setText(baseUrl) }
-        val edtEmail = EditText(this).apply {
-            hint = "Email / SĐT Chủ quán (xem 06_seed_data.sql)"
-            setText("partner1@smartfood.vn")
+        val edtUsername = EditText(this).apply {
+            hint = "Username Chủ quán (VD: chuquan_highlands)"
+            setText("chuquan_highlands")
         }
         val edtPass = EditText(this).apply {
             hint = "Mật khẩu"
@@ -131,8 +160,8 @@ class PartnerMainActivity : AppCompatActivity() {
         }
         box.addView(TextView(this).apply { text = "Server URL:" })
         box.addView(edtUrl)
-        box.addView(TextView(this).apply { text = "Tài khoản Chủ quán:" })
-        box.addView(edtEmail)
+        box.addView(TextView(this).apply { text = "Tài khoản Chủ quán (username):" })
+        box.addView(edtUsername)
         box.addView(TextView(this).apply { text = "Mật khẩu:" })
         box.addView(edtPass)
 
@@ -140,17 +169,16 @@ class PartnerMainActivity : AppCompatActivity() {
             .setTitle("Kết nối Backend Chủ Quán")
             .setView(box)
             .setPositiveButton("Đăng nhập & Tải dữ liệu") { _, _ ->
-                baseUrl = edtUrl.text.toString().trim().ifEmpty { "http://10.0.2.2:3000" }
-                loginPartner(edtEmail.text.toString().trim(), edtPass.text.toString().trim())
+                baseUrl = edtUrl.text.toString().trim().ifEmpty { AppConfig.BASE_URL }
+                loginPartner(edtUsername.text.toString().trim(), edtPass.text.toString().trim())
             }
             .setNegativeButton("Bỏ qua") { _, _ -> showOrdersFragment() }
             .show()
     }
 
-    private fun loginPartner(email: String, password: String) {
+    private fun loginPartner(username: String, password: String) {
         val body = JSONObject().apply {
-            put("email", email)
-            put("phone", email)
+            put("username", username)
             put("password", password)
         }
         RetrofitClient.create(baseUrl, "").login(body.requestBody()).enqueue(object : Callback<ResponseBody> {
@@ -164,15 +192,22 @@ class PartnerMainActivity : AppCompatActivity() {
                 }
                 val json = JSONObject(raw)
                 val data = json.optJSONObject("data") ?: json
-                jwtToken = data.optString("token", data.optString("accessToken", json.optString("token", "")))
-                val userObj = data.optJSONObject("user")
-                if (userObj != null && userObj.has("restaurant_id")) {
-                    restaurantId = userObj.optInt("restaurant_id", restaurantId)
+                val token = data.optString("token", data.optString("accessToken", json.optString("token", "")))
+                val userObj = data.optJSONObject("user") ?: data
+                val role = userObj.optString("role", "")
+                if (role != "RESTAURANT" || userObj.isNull("restaurant_id")) {
+                    Toast.makeText(this@PartnerMainActivity, "Tài khoản không thuộc vai trò Chủ quán!", Toast.LENGTH_LONG).show()
+                    return
                 }
+                jwtToken = token
+                restaurantId = userObj.getInt("restaurant_id")
 
-                getSharedPreferences("smartfood_prefs", MODE_PRIVATE).edit()
+                getSharedPreferences(AppConfig.PREFS_NAME, MODE_PRIVATE).edit()
                     .putString("base_url", baseUrl)
-                    .putString("jwt_token", jwtToken)
+                    .putString(AppConfig.KEY_JWT_TOKEN, jwtToken)
+                    .putInt(AppConfig.KEY_USER_ID, userObj.optInt("id", 0))
+                    .putString(AppConfig.KEY_USER_ROLE, role)
+                    .putInt(AppConfig.KEY_RESTAURANT_ID, restaurantId)
                     .apply()
 
                 tvTitle.text = "Chủ Quán #$restaurantId (Online)"
@@ -194,6 +229,12 @@ class PartnerMainActivity : AppCompatActivity() {
             listenNewOrderAlert { orderId, totalAmount ->
                 runOnUiThread {
                     NotificationHelper.showNewOrderAlert(this@PartnerMainActivity, orderId, totalAmount)
+                    val current = supportFragmentManager.findFragmentById(fragmentContainer.id)
+                    if (current is PartnerOrdersFragment) current.reloadOrders()
+                }
+            }
+            listenOrderStatus { _, _ ->
+                runOnUiThread {
                     val current = supportFragmentManager.findFragmentById(fragmentContainer.id)
                     if (current is PartnerOrdersFragment) current.reloadOrders()
                 }

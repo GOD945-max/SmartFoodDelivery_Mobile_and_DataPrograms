@@ -18,6 +18,7 @@ import com.github.mikephil.charting.data.*
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
 import com.github.mikephil.charting.utils.ColorTemplate
 import com.group.smartfood.data.api.RetrofitClient
+import com.group.smartfood.utils.AppConfig
 import okhttp3.ResponseBody
 import org.json.JSONArray
 import org.json.JSONObject
@@ -89,9 +90,9 @@ class RevenueChartFragment : Fragment() {
         cal.add(Calendar.DAY_OF_YEAR, -6)
         val fromDate = sdf.format(cal.time)
 
-        val prefs = requireContext().getSharedPreferences("smartfood_prefs", Context.MODE_PRIVATE)
-        val baseUrl = prefs.getString("base_url", "http://10.0.2.2:3000") ?: "http://10.0.2.2:3000"
-        val jwt = prefs.getString("jwt_token", "") ?: ""
+        val prefs = requireContext().getSharedPreferences(AppConfig.PREFS_NAME, Context.MODE_PRIVATE)
+        val baseUrl = prefs.getString("base_url", AppConfig.BASE_URL) ?: AppConfig.BASE_URL
+        val jwt = prefs.getString(AppConfig.KEY_JWT_TOKEN, "") ?: ""
 
         RetrofitClient.create(baseUrl, jwt).report(restaurantId, fromDate, toDate).enqueue(object : Callback<ResponseBody> {
             override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
@@ -129,7 +130,7 @@ class RevenueChartFragment : Fragment() {
         val entries = ArrayList<PieEntry>()
         for (i in 0 until topArr.length()) {
             val row = topArr.getJSONObject(i)
-            val qty = row.optInt("total_sold", row.optInt("quantity", 0)).toFloat()
+            val qty = row.optInt("quantity_sold", row.optInt("total_sold", 0)).toFloat()
             if (qty > 0f) entries.add(PieEntry(qty, row.optString("item_name", row.optString("name", "Món ${i + 1}"))))
         }
         pieChart.data = PieData(PieDataSet(entries, "").apply { setColors(*ColorTemplate.MATERIAL_COLORS) })
