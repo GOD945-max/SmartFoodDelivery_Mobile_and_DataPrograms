@@ -63,7 +63,7 @@ internal class SocketManager(baseUrl: String, token: String) {
         val send = {
             socket.emit("update_shipper_location", payload, Ack { args ->
                 val res = args.firstOrNull() as? JSONObject
-                val ok = res?.optBoolean("ok", true) ?: true
+                val ok = res?.optBoolean("success", res.optBoolean("ok", true)) ?: true
                 val err = res?.optString("error")?.takeIf { it.isNotBlank() }
                     ?: res?.optString("message")?.takeIf { !ok && it.isNotBlank() }
                 onResult?.invoke(ok, err)

@@ -54,15 +54,21 @@ class PartnerHandoffActivity : AppCompatActivity() {
 
     companion object {
         private const val PARTNER_MAIN_CLASS =
-            "com.group.smartfood.ui.partner_restaurant_shipper.PartnerMainActivity"
+            "com.group.smartfood.tv5.PartnerMainActivity"
+        private const val SHIPPER_MAIN_CLASS =
+            "com.group.smartfood.tv5.ShipperMainActivity"
 
         /**
-         * Routes RESTAURANT / SHIPPER users to TV5 PartnerMainActivity when merged and registered,
-         * otherwise gracefully falls back to PartnerHandoffActivity.
+         * Routes RESTAURANT / SHIPPER users to TV5 PartnerMainActivity / ShipperMainActivity
+         * when merged and registered, otherwise gracefully falls back to PartnerHandoffActivity.
          */
         fun createPartnerIntent(context: Context): Intent {
+            val targetClassName = when (SessionManager(context).getUserRole().uppercase()) {
+                "SHIPPER" -> SHIPPER_MAIN_CLASS
+                else -> PARTNER_MAIN_CLASS
+            }
             return try {
-                val partnerClass = Class.forName(PARTNER_MAIN_CLASS)
+                val partnerClass = Class.forName(targetClassName)
                 val partnerIntent = Intent(context, partnerClass)
                 if (context.packageManager.resolveActivity(partnerIntent, 0) != null) {
                     partnerIntent

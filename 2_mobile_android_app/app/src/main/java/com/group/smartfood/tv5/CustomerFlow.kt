@@ -119,7 +119,7 @@ internal class CustomerFlow(private val a: Tv5ScreenActivity, private val screen
 
             val homeTab = button("Trang chủ", footer) {
                 val dashboardClass = runCatching {
-                    Class.forName("com.group.smartfood.ui.home.DashboardActivity")
+                    Class.forName("com.group.smartfood.ui.customer.DashboardActivity")
                 }.getOrNull()
                 if (dashboardClass != null) {
                     a.startActivity(Intent(a, dashboardClass).apply {
