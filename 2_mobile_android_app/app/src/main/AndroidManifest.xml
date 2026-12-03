@@ -31,10 +31,9 @@
         android:usesCleartextTraffic="true"
         tools:targetApi="35">
 
-        <activity
-            android:name=".MainActivity"
-            android:exported="false" />
+        <activity android:name=".MainActivity" android:exported="false" />
 
+        <!-- Màn hình khởi động duy nhất (TV4 SplashActivity) -->
         <activity
             android:name=".ui.customer.SplashActivity"
             android:exported="true">
@@ -44,57 +43,41 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".ui.auth.LoginActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.auth.RegisterActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.auth.PartnerHandoffActivity"
-            android:exported="false" />
+        <!-- Cụm Xác thực & Khách hàng (TV4) -->
+        <activity android:name=".ui.auth.LoginActivity" android:exported="false" />
+        <activity android:name=".ui.auth.RegisterActivity" android:exported="false" />
+        <activity android:name=".ui.auth.PartnerHandoffActivity" android:exported="false" />
+        <activity android:name=".ui.customer.OnboardingActivity" android:exported="false" />
+        <activity android:name=".ui.customer.DashboardActivity" android:exported="false" />
+        <activity android:name=".ui.customer.AddressActivity" android:exported="false" />
+        <activity android:name=".ui.customer.SearchFilterActivity" android:exported="false" />
+        <activity android:name=".ui.customer.FavoriteRestaurantsActivity" android:exported="false" />
+        <activity android:name=".ui.customer.FlagshipHubActivity" android:exported="false" />
+        <activity android:name=".ui.customer.FlagshipMenuActivity" android:exported="false" />
+        <activity android:name=".ui.customer.RestaurantMenuActivity" android:exported="false" />
+        <activity android:name=".ui.customer.ItemCustomizationActivity" android:exported="false" />
+        <activity android:name=".ui.customer.GroupOrderActivity" android:exported="false" />
+        <activity android:name=".ui.customer.GroupLobbyActivity" android:exported="false" />
+        <activity android:name=".ui.customer.GroupSplitActivity" android:exported="false" />
+        <activity android:name=".ui.customer.CartActivity" android:exported="false" />
+        <activity android:name=".ui.customer.CustomerOrdersActivity" android:exported="false" />
 
-        <activity
-            android:name=".ui.customer.OnboardingActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.customer.DashboardActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.customer.AddressActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.customer.SearchFilterActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.customer.FavoriteRestaurantsActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.customer.FlagshipHubActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.customer.FlagshipMenuActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.customer.RestaurantMenuActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.customer.ItemCustomizationActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.customer.GroupOrderActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.customer.GroupLobbyActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.customer.GroupSplitActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.customer.CartActivity"
-            android:exported="false" />
-        <activity
-            android:name=".ui.customer.CustomerOrdersActivity"
-            android:exported="false" />
+        <!-- Cụm màn hình Khách Đợt 1-2 (TV5) -->
+        <activity android:name=".tv5.Tv5ScreenActivity" android:exported="false"
+            android:theme="@style/Theme.SmartFoodDelivery.TV5" />
+        <activity android:name=".tv5.Tv5GalleryActivity" android:exported="false"
+            android:theme="@style/Theme.SmartFoodDelivery.TV5" />
+
+        <!-- Cụm màn hình Chủ quán / Shipper / Phần cứng Đợt 3 (TV5) -->
+        <activity android:name=".tv5.PartnerMainActivity" android:exported="false"
+            android:theme="@style/Theme.SmartFoodDelivery.TV5" />
+        <activity android:name=".tv5.ShipperMainActivity" android:exported="false"
+            android:theme="@style/Theme.SmartFoodDelivery.TV5" />
+        <activity android:name=".tv5.MenuManageActivity" android:exported="false"
+            android:theme="@style/Theme.SmartFoodDelivery.TV5" />
+        <activity android:name=".tv5.MapTrackingActivity" android:exported="false"
+            android:theme="@style/Theme.SmartFoodDelivery.TV5" />
+        <activity android:name=".tv5.QrScannerActivity" android:exported="false"
+            android:theme="@style/Theme.SmartFoodDelivery.TV5" />
     </application>
 </manifest>

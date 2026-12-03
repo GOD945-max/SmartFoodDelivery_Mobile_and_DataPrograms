@@ -1,5 +1,6 @@
 package com.group.smartfood.data.api
 
+import com.group.smartfood.utils.AppConfig
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -28,8 +29,14 @@ interface ApiService {
     @GET("api/restaurants/{id}/menu")
     fun menu(@Path("id") id: Int): Call<ResponseBody>
 
+    @POST("api/restaurants/{id}/menu-items")
+    fun createMenuItem(@Path("id") id: Int, @Body item: RequestBody): Call<ResponseBody>
+
     @PUT("api/menu-items/{id}")
     fun updateMenuItem(@Path("id") id: Int, @Body changes: RequestBody): Call<ResponseBody>
+
+    @DELETE("api/menu-items/{id}")
+    fun deleteMenuItem(@Path("id") id: Int): Call<ResponseBody>
 
     @PATCH("api/orders/{id}/status")
     fun updateStatus(@Path("id") id: String, @Body changes: RequestBody): Call<ResponseBody>
@@ -70,10 +77,13 @@ class AuthInterceptor(private val jwt: String) : Interceptor {
 }
 
 object RetrofitClient {
-    fun create(baseUrl: String, jwt: String): ApiService = Retrofit.Builder()
-        .baseUrl(baseUrl.trimEnd('/') + "/")
-        .client(OkHttpClient.Builder().retryOnConnectionFailure(false).addInterceptor(AuthInterceptor(jwt)).build())
-        .build().create(ApiService::class.java)
+    fun create(baseUrl: String, jwt: String): ApiService {
+        val safeUrl = baseUrl.trim().ifBlank { AppConfig.BASE_URL }.trimEnd('/') + "/"
+        return Retrofit.Builder()
+            .baseUrl(safeUrl)
+            .client(OkHttpClient.Builder().retryOnConnectionFailure(false).addInterceptor(AuthInterceptor(jwt)).build())
+            .build().create(ApiService::class.java)
+    }
 }
 
 fun JSONObject.requestBody() = toString().toRequestBody("application/json".toMediaType())
