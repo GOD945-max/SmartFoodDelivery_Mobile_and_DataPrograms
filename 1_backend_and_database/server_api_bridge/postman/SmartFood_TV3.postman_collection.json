@@ -321,6 +321,114 @@
           ]
         },
         {
+          "name": "Đặt thêm đơn để test hủy bằng PATCH -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"restaurant_id\": {{restaurant_id}},\n  \"delivery_address\": \"123 Nguyễn Thị Minh Khai, Quận 1, TP.HCM\",\n  \"delivery_lat\": 10.7756,\n  \"delivery_lng\": 106.6924,\n  \"payment_method\": \"COD\",\n  \"items\": [\n    { \"item_id\": {{item_id}}, \"quantity\": 1 }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Lưu vào patch_cancel_order_id, dùng riêng cho folder 2 để folder 4 không bị 409."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", function () { pm.response.to.have.status(201); });",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set(\"patch_cancel_order_id\", j.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Thanh toán MOMO -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"restaurant_id\": {{restaurant_id}},\n  \"delivery_address\": \"123 Nguyễn Thị Minh Khai, Quận 1, TP.HCM\",\n  \"delivery_lat\": 10.7756,\n  \"delivery_lng\": 106.6924,\n  \"payment_method\": \"MOMO\",\n  \"items\": [\n    { \"item_id\": {{item_id}}, \"quantity\": 1 }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "MOMO và ZALOPAY nằm trong danh sách payment_method hợp lệ (khớp CHECK của DB). Tạo thêm 1 đơn thật."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Giỏ hàng trống -> 400",
           "request": {
             "method": "POST",
@@ -1119,6 +1227,117 @@
           ]
         },
         {
+          "name": "COOKING -> DELIVERING thiếu shipper_id -> 400",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/{{order_id}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "{{order_id}}",
+                "status"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{restaurant_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_status\": \"DELIVERING\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Bắt buộc có shipper_id để đơn không bị mồ côi (không ai quét được QR). Đơn vẫn ở COOKING."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Có message\", function () { pm.expect(pm.response.json().message).to.include(\"shipper\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELIVERING với shipper_id là tài khoản khách -> 400",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/{{order_id}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "{{order_id}}",
+                "status"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{restaurant_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_status\": \"DELIVERING\",\n  \"shipper_id\": {{customer_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "shipper_id phải thuộc tài khoản có role SHIPPER."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "COOKING -> DELIVERING + gán shipper -> 200",
           "request": {
             "method": "PATCH",
@@ -1282,7 +1501,7 @@
           ]
         },
         {
-          "name": "Khách gửi PATCH CANCELLED đơn của mình -> 200/409",
+          "name": "Khách hủy bằng PATCH CANCELLED (đơn PENDING riêng) -> 200",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1292,14 +1511,14 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/orders/{{cancel_order_id}}/status",
+              "raw": "{{baseUrl}}/api/orders/{{patch_cancel_order_id}}/status",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "orders",
-                "{{cancel_order_id}}",
+                "{{patch_cancel_order_id}}",
                 "status"
               ]
             },
@@ -1322,7 +1541,7 @@
                 }
               }
             },
-            "description": "Chạy sau folder 4 thì đơn đã CANCELLED nên trả 409; chạy riêng với đơn PENDING thì trả 200."
+            "description": "Dùng đơn patch_cancel_order_id (tạo ở folder 1) nên không đụng cancel_order_id của folder 4."
           },
           "event": [
             {
@@ -1330,7 +1549,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"200 (hủy được) hoặc 409 (đã hủy ở bước trước)\", function () { pm.expect([200,409]).to.include(pm.response.code); });"
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"new_status = CANCELLED\", function () { pm.expect(pm.response.json().data.new_status).to.eql(\"CANCELLED\"); });"
                 ]
               }
             }
@@ -2352,6 +2572,108 @@
               }
             }
           ]
+        },
+        {
+          "name": "Ngày không tồn tại 2026-02-31 -> 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/restaurants/{{restaurant_id}}/report?from=2026-02-31&to=2026-03-05",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "restaurants",
+                "{{restaurant_id}}",
+                "report"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-02-31"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-03-05"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{restaurant_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Trước đây Date.parse nhận 2026-02-31 rồi SQL lỗi -> 500; nay trả 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khoảng quá 365 ngày -> 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/restaurants/{{restaurant_id}}/report?from=2025-01-01&to=2026-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "restaurants",
+                "{{restaurant_id}}",
+                "report"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2025-01-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-31"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{restaurant_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Giới hạn 365 ngày khớp stored procedure của TV2."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -2721,6 +3043,212 @@
               }
             }
           ]
+        },
+        {
+          "name": "Shipper xem đơn của mình -> 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/shipper/{{shipper_id}}?status=DELIVERING",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "shipper",
+                "{{shipper_id}}"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "DELIVERING"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{shipper_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "ShipperMainActivity dùng API này để tự hiện danh sách đơn."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"data là mảng\", function () { pm.expect(pm.response.json().data).to.be.an(\"array\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Shipper xem đơn của shipper khác -> 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/shipper/99999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "shipper",
+                "99999"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{shipper_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách gọi API đơn shipper (sai role) -> 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/shipper/{{shipper_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "shipper",
+                "{{shipper_id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Chủ quán lấy danh sách shipper -> 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/shippers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "shippers"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{restaurant_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.response.to.have.status(200); });",
+                  "const d = pm.response.json().data;",
+                  "pm.test(\"Có id, username, delivering_count\", function () { pm.expect(d).to.be.an(\"array\"); if (d.length) { pm.expect(d[0]).to.have.property(\"id\"); pm.expect(d[0]).to.have.property(\"delivering_count\"); } });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Khách gọi /api/shippers (sai role) -> 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/shippers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "shippers"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
         }
       ]
     }
@@ -2827,6 +3355,12 @@
       "value": "1",
       "type": "string",
       "description": "Tự lưu khi chạy Login - Khách hàng"
+    },
+    {
+      "key": "patch_cancel_order_id",
+      "value": "",
+      "type": "string",
+      "description": "Đơn PENDING riêng để test hủy bằng PATCH CANCELLED (tách khỏi cancel_order_id để không bị 409)"
     }
   ]
 }
