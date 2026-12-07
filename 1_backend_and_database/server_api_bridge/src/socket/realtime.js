@@ -17,6 +17,8 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // bỏ O/0/I/1 cho dễ 
 const LOCATION_MIN_INTERVAL_MS = 1000; // mỗi socket gửi GPS tối đa 1 lần/giây
 const SHIPPER_CACHE_MS = 15000;
 
+const validId = (n) => Number.isInteger(n) && n >= 1 && n <= 2147483647; // trong giới hạn INT4 của PostgreSQL
+
 const groups = new Map();        // roomCode -> group
 const shipperOrderCache = new Map(); // `${shipperId}:${orderId}` -> { customerId, expires }
 
@@ -72,7 +74,7 @@ function findGroup(roomCode) {
 // Kiểm tra 1 dòng món do thành viên gửi lên (cùng quy tắc với POST /api/orders)
 function validateGroupItem(it) {
   if (!it || typeof it !== 'object') return 'Món không hợp lệ';
-  if (!Number.isInteger(it.item_id) || it.item_id <= 0) return 'item_id không hợp lệ';
+  if (!validId(it.item_id)) return 'item_id không hợp lệ';
   if (!Number.isInteger(it.quantity) || it.quantity < 1 || it.quantity > 99) return 'Số lượng phải từ 1 đến 99';
   if (it.extra_price != null && (typeof it.extra_price !== 'number' || !Number.isFinite(it.extra_price)
       || it.extra_price < 0 || it.extra_price > 10000000)) return 'extra_price không hợp lệ';
@@ -92,7 +94,7 @@ function registerRealtimeHandlers(io, socket) {
     try {
       if (user.role !== 'CUSTOMER') return fail(cb, 'Chỉ khách hàng được tạo phòng đặt nhóm');
       const restaurantId = data && data.restaurant_id;
-      if (!Number.isInteger(restaurantId) || restaurantId <= 0) return fail(cb, 'restaurant_id không hợp lệ');
+      if (!validId(restaurantId)) return fail(cb, 'restaurant_id không hợp lệ');
       if (groups.size >= MAX_GROUPS) return fail(cb, 'Hệ thống đang có quá nhiều phòng nhóm, hãy thử lại sau');
 
       const r = await query('SELECT 1 FROM restaurants WHERE id = $1 AND is_active IS TRUE', [restaurantId]);
@@ -187,7 +189,7 @@ function registerRealtimeHandlers(io, socket) {
       const orderId = data && data.order_id;
       const lat = data && data.lat;
       const lng = data && data.lng;
-      if (!Number.isInteger(orderId) || orderId <= 0) return fail(cb, 'order_id không hợp lệ');
+      if (!validId(orderId)) return fail(cb, 'order_id không hợp lệ');
       if (typeof lat !== 'number' || typeof lng !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lng)
           || lat < -90 || lat > 90 || lng < -180 || lng > 180) return fail(cb, 'Tọa độ không hợp lệ');
 
@@ -221,4 +223,11 @@ function registerRealtimeHandlers(io, socket) {
   });
 }
 
-module.exports = { registerRealtimeHandlers };
+// Xóa cache quyền gửi GPS của một đơn (gọi khi đơn COMPLETED để shipper không gửi tiếp được trong 15 giây đệm)
+function clearShipperOrderCache(orderId) {
+  for (const key of shipperOrderCache.keys()) {
+    if (key.endsWith(`:${orderId}`)) shipperOrderCache.delete(key);
+  }
+}
+
+module.exports = { registerRealtimeHandlers, clearShipperOrderCache };

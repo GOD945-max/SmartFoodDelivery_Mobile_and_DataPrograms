@@ -2,8 +2,20 @@
 const express = require('express');
 const crypto = require('crypto');
 const { query, createOrderTx, cancelOrderTx } = require('../config/db'); // [TV1] db.js
+const { clearShipperOrderCache } = require('../socket/realtime'); // [TV3]
 
 const router = express.Router();
+
+// ID phải là số nguyên dương trong giới hạn INT4 của PostgreSQL (tránh lỗi "out of range" -> HTTP 500)
+const MAX_INT4 = 2147483647;
+const validId = (n) => Number.isInteger(n) && n >= 1 && n <= MAX_INT4;
+
+// Ngày YYYY-MM-DD phải là ngày lịch thật: chặn '2026-02-31' (Date.parse vẫn nhận và tự đổi thành 03/03)
+function isRealDate(str) {
+  if (typeof str !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
+  const d = new Date(`${str}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === str;
+}
 
 // Parse JSON ngay trong router của TV3 (giới hạn 16kb) để không ghi đè giới hạn riêng của router TV2
 router.use(express.json({ limit: '16kb' }));
@@ -65,7 +77,7 @@ function validateItems(items) {
   // sp_create_order của TV1 tự gộp theo item_id để khóa và trừ kho.
   for (const it of items) {
     if (!it || typeof it !== 'object') return 'Dòng món không hợp lệ';
-    if (!Number.isInteger(it.item_id) || it.item_id <= 0) return 'item_id không hợp lệ';
+    if (!validId(it.item_id)) return 'item_id không hợp lệ';
     if (!Number.isInteger(it.quantity) || it.quantity < 1 || it.quantity > 99) {
       return 'Số lượng mỗi món phải từ 1 đến 99';
     }
@@ -110,7 +122,7 @@ router.post('/orders', authRequired, requireRole('CUSTOMER'), async (req, res) =
   } = req.body || {};
 
   // ---- 1. Validate đầu vào ----
-  if (!Number.isInteger(restaurant_id) || restaurant_id <= 0) {
+  if (!validId(restaurant_id)) {
     return res.status(400).json({ success: false, message: 'restaurant_id không hợp lệ' });
   }
   if (typeof delivery_address !== 'string' || delivery_address.trim() === '') {
@@ -133,7 +145,7 @@ router.post('/orders', authRequired, requireRole('CUSTOMER'), async (req, res) =
   }
 
   const voucher = voucher_code && String(voucher_code).trim() !== '' ? String(voucher_code).trim() : null;
-  const payment = ['VIETQR', 'COD'].includes(payment_method) ? payment_method : 'COD'; // mặc định giống createOrderTx
+  const payment = ['VIETQR', 'COD', 'MOMO', 'ZALOPAY'].includes(payment_method) ? payment_method : 'COD'; // mặc định giống createOrderTx
   // Chỉ chuyển đúng các field SP cần, bỏ field lạ do client gửi thêm
   const cleanItems = items.map((i) => ({
     item_id: i.item_id,
@@ -205,7 +217,7 @@ const ALL_STATUSES = ['PENDING', 'ACCEPTED', 'COOKING', 'DELIVERING', 'COMPLETED
 // Chủ quán chỉ được thao tác với đơn thuộc quán của mình (kiểm tra bằng DB, không tin JWT)
 async function findOrderOfOwner(orderId, ownerId) {
   const { rows } = await query(
-    `SELECT o.id, o.customer_id, o.restaurant_id, o.order_status
+    `SELECT o.id, o.customer_id, o.restaurant_id, o.shipper_id, o.order_status
        FROM orders o
        JOIN restaurants r ON r.id = o.restaurant_id
       WHERE o.id = $1 AND r.owner_id = $2`,
@@ -273,7 +285,7 @@ router.patch('/orders/:id/status', authRequired, requireRole('CUSTOMER', 'RESTAU
   const orderId = Number(req.params.id);
   const { new_status, shipper_id, reason } = req.body || {};
 
-  if (!Number.isInteger(orderId) || orderId <= 0) {
+  if (!validId(orderId)) {
     return res.status(400).json({ success: false, message: 'Mã đơn không hợp lệ' });
   }
   if (new_status === 'CANCELLED') {
@@ -282,7 +294,7 @@ router.patch('/orders/:id/status', authRequired, requireRole('CUSTOMER', 'RESTAU
   if (req.user.role !== 'RESTAURANT') {
     return res.status(403).json({ success: false, message: 'Chỉ chủ quán được đổi trạng thái đơn' });
   }
-  if (shipper_id != null && (!Number.isInteger(shipper_id) || shipper_id <= 0)) {
+  if (shipper_id != null && !validId(shipper_id)) {
     return res.status(400).json({ success: false, message: 'shipper_id không hợp lệ' });
   }
 
@@ -301,6 +313,19 @@ router.patch('/orders/:id/status', authRequired, requireRole('CUSTOMER', 'RESTAU
       });
     }
 
+    // Chuyển sang DELIVERING bắt buộc có shipper (nếu không đơn thành "mồ côi", không ai quét được QR)
+    let assignedShipper = null;
+    if (new_status === 'DELIVERING') {
+      assignedShipper = shipper_id ?? order.shipper_id;
+      if (!assignedShipper) {
+        return res.status(400).json({ success: false, message: 'Cần chọn shipper (shipper_id) khi chuyển đơn sang DELIVERING' });
+      }
+      const sh = await query("SELECT 1 FROM users WHERE id = $1 AND role = 'SHIPPER'", [assignedShipper]);
+      if (sh.rowCount === 0) {
+        return res.status(400).json({ success: false, message: 'shipper_id không phải tài khoản shipper' });
+      }
+    }
+
     // UPDATE có điều kiện order_status = oldStatus để chặn 2 thao tác bấm cùng lúc.
     // Ép kiểu ::varchar / ::int để PostgreSQL không báo 42P08 (suy luận kiểu tham số mâu thuẫn).
     // (Trigger 1 của TV2 tự ghi audit_logs, Trigger 3 chặn shipper quá tải)
@@ -310,7 +335,7 @@ router.patch('/orders/:id/status', authRequired, requireRole('CUSTOMER', 'RESTAU
               shipper_id = CASE WHEN $1::varchar = 'DELIVERING' THEN COALESCE($4::int, shipper_id) ELSE shipper_id END
         WHERE id = $2 AND order_status = $3
         RETURNING id`,
-      [new_status, orderId, oldStatus, shipper_id ?? null]
+      [new_status, orderId, oldStatus, assignedShipper]
     );
     if (upd.rowCount === 0) {
       return res.status(409).json({ success: false, message: 'Đơn vừa được cập nhật bởi thao tác khác, hãy tải lại' });
@@ -325,8 +350,8 @@ router.patch('/orders/:id/status', authRequired, requireRole('CUSTOMER', 'RESTAU
       changed_at: new Date().toISOString(),
     };
     io.to(`customer_${order.customer_id}`).emit('ORDER_STATUS_CHANGED', payload);
-    if (new_status === 'DELIVERING' && shipper_id) {
-      io.to(`shipper_${shipper_id}`).emit('ORDER_STATUS_CHANGED', payload);
+    if (assignedShipper) {
+      io.to(`shipper_${assignedShipper}`).emit('ORDER_STATUS_CHANGED', payload);
     }
 
     return res.json({ success: true, message: 'Cập nhật trạng thái thành công', data: payload });
@@ -352,7 +377,7 @@ router.patch('/orders/:id/status', authRequired, requireRole('CUSTOMER', 'RESTAU
 // =====================================================================
 router.post('/orders/:id/cancel', authRequired, requireRole('CUSTOMER', 'RESTAURANT'), async (req, res) => {
   const orderId = Number(req.params.id);
-  if (!Number.isInteger(orderId) || orderId <= 0) {
+  if (!validId(orderId)) {
     return res.status(400).json({ success: false, message: 'Mã đơn không hợp lệ' });
   }
   return cancelOrderFlow(req, res, orderId, req.body && req.body.reason);
@@ -371,7 +396,7 @@ function pageParams(q) {
 // GET /api/orders/customer/:customerId  -> CustomerOrdersFragment (khách chỉ xem đơn của mình)
 router.get('/orders/customer/:customerId', authRequired, requireRole('CUSTOMER'), async (req, res) => {
   const customerId = Number(req.params.customerId);
-  if (!Number.isInteger(customerId) || customerId <= 0) {
+  if (!validId(customerId)) {
     return res.status(400).json({ success: false, message: 'customerId không hợp lệ' });
   }
   if (customerId !== req.user.id) {
@@ -395,7 +420,7 @@ router.get('/orders/customer/:customerId', authRequired, requireRole('CUSTOMER')
 router.get('/orders/restaurant/:restaurantId', authRequired, requireRole('RESTAURANT'), async (req, res) => {
   const restaurantId = Number(req.params.restaurantId);
   const { status } = req.query;
-  if (!Number.isInteger(restaurantId) || restaurantId <= 0) {
+  if (!validId(restaurantId)) {
     return res.status(400).json({ success: false, message: 'restaurantId không hợp lệ' });
   }
   if (status !== undefined && !ALL_STATUSES.includes(status)) {
@@ -422,10 +447,58 @@ router.get('/orders/restaurant/:restaurantId', authRequired, requireRole('RESTAU
   }
 });
 
+// GET /api/orders/shipper/:shipperId?status=DELIVERING  -> ShipperMainActivity tự tải đơn của mình
+router.get('/orders/shipper/:shipperId', authRequired, requireRole('SHIPPER'), async (req, res) => {
+  const shipperId = Number(req.params.shipperId);
+  const { status } = req.query;
+  if (!validId(shipperId)) {
+    return res.status(400).json({ success: false, message: 'shipperId không hợp lệ' });
+  }
+  if (shipperId !== req.user.id) {
+    return res.status(403).json({ success: false, message: 'Bạn chỉ được xem đơn của chính mình' });
+  }
+  if (status !== undefined && !ALL_STATUSES.includes(status)) {
+    return res.status(400).json({ success: false, message: `status phải là một trong: ${ALL_STATUSES.join(', ')}` });
+  }
+  try {
+    const { limit, offset } = pageParams(req.query);
+    const ids = await query(
+      `SELECT id FROM orders
+        WHERE shipper_id = $1 AND ($2::varchar IS NULL OR order_status = $2::varchar)
+        ORDER BY created_at DESC, id DESC LIMIT $3 OFFSET $4`,
+      [shipperId, status ?? null, limit, offset]
+    );
+    const data = await getOrdersDetail(ids.rows.map((r) => r.id));
+    return res.json({ success: true, data });
+  } catch (err) {
+    console.error('[GET /orders/shipper/:shipperId]', err);
+    return res.status(500).json({ success: false, message: 'Lỗi server khi lấy danh sách đơn' });
+  }
+});
+
+// GET /api/shippers  -> Chủ quán chọn đúng shipper (kèm số đơn đang giao để tránh gán quá tải)
+router.get('/shippers', authRequired, requireRole('RESTAURANT'), async (req, res) => {
+  try {
+    const { rows } = await query(
+      `SELECT u.id, u.username, u.full_name, u.phone,
+              COUNT(o.id) FILTER (WHERE o.order_status = 'DELIVERING')::int AS delivering_count
+         FROM users u
+         LEFT JOIN orders o ON o.shipper_id = u.id
+        WHERE u.role = 'SHIPPER'
+        GROUP BY u.id, u.username, u.full_name, u.phone
+        ORDER BY u.id`
+    );
+    return res.json({ success: true, data: rows });
+  } catch (err) {
+    console.error('[GET /shippers]', err);
+    return res.status(500).json({ success: false, message: 'Lỗi server khi lấy danh sách shipper' });
+  }
+});
+
 // GET /api/orders/:id  -> chi tiết 1 đơn (khách của đơn, chủ quán của đơn, hoặc shipper được gán)
 router.get('/orders/:id', authRequired, async (req, res) => {
   const orderId = Number(req.params.id);
-  if (!Number.isInteger(orderId) || orderId <= 0) {
+  if (!validId(orderId)) {
     return res.status(400).json({ success: false, message: 'Mã đơn không hợp lệ' });
   }
   try {
@@ -466,7 +539,7 @@ router.post('/orders/:id/verify-qr', authRequired, requireRole('SHIPPER', 'RESTA
   const orderId = Number(req.params.id);
   const qrToken = req.body && (req.body.qr_token || req.body.qr_verify_token); // chấp nhận cả 2 tên key
 
-  if (!Number.isInteger(orderId) || orderId <= 0) {
+  if (!validId(orderId)) {
     return res.status(400).json({ success: false, message: 'Mã đơn không hợp lệ' });
   }
   if (typeof qrToken !== 'string' || qrToken.trim() === '') {
@@ -518,6 +591,7 @@ router.post('/orders/:id/verify-qr', authRequired, requireRole('SHIPPER', 'RESTA
     if (upd.rowCount === 0) {
       return res.status(409).json({ success: false, message: 'Đơn vừa được xác nhận bởi thao tác khác' });
     }
+    clearShipperOrderCache(orderId); // shipper không còn gửi GPS được cho đơn đã COMPLETED
 
     const io = req.app.get('io');
     const payload = {
@@ -541,8 +615,6 @@ router.post('/orders/:id/verify-qr', authRequired, requireRole('SHIPPER', 'RESTA
 // Gọi thẳng sp_get_restaurant_revenue_report của TV2 (SP tự điền các ngày không có đơn cho BarChart).
 // Mặc định: 7 ngày gần nhất.
 // =====================================================================
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
 function toDateStr(d) {
   return d.toISOString().slice(0, 10);
 }
@@ -560,7 +632,7 @@ function readSpPayload(result) {
 
 router.get('/restaurants/:id/report', authRequired, requireRole('RESTAURANT'), async (req, res) => {
   const restaurantId = Number(req.params.id);
-  if (!Number.isInteger(restaurantId) || restaurantId <= 0) {
+  if (!validId(restaurantId)) {
     return res.status(400).json({ success: false, message: 'Mã quán không hợp lệ' });
   }
 
@@ -569,14 +641,14 @@ router.get('/restaurants/:id/report', authRequired, requireRole('RESTAURANT'), a
   const from = req.query.from || toDateStr(weekAgo);
   const to = req.query.to || toDateStr(today);
 
-  if (!DATE_RE.test(from) || !DATE_RE.test(to) || isNaN(Date.parse(from)) || isNaN(Date.parse(to))) {
+  if (!isRealDate(from) || !isRealDate(to)) {
     return res.status(400).json({ success: false, message: 'Ngày phải có dạng YYYY-MM-DD' });
   }
   if (from > to) {
     return res.status(400).json({ success: false, message: 'from không được lớn hơn to' });
   }
-  if ((Date.parse(to) - Date.parse(from)) / 86400000 > 366) {
-    return res.status(400).json({ success: false, message: 'Khoảng thời gian tối đa 366 ngày' });
+  if ((Date.parse(to) - Date.parse(from)) / 86400000 > 365) {
+    return res.status(400).json({ success: false, message: 'Khoảng thời gian tối đa 365 ngày' });
   }
 
   try {
