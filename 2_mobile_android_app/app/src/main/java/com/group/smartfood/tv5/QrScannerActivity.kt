@@ -43,7 +43,10 @@ class QrScannerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        orderId = intent.getStringExtra("order_id") ?: intent.getIntExtra("order_id", 0).toString()
+        orderId = intent.getStringExtra("order_id")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && it != "null" }
+            ?: intent.getIntExtra("order_id", 0).toString()
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             startScan()
@@ -84,10 +87,17 @@ class QrScannerActivity : AppCompatActivity() {
         }
         RetrofitClient.create(baseUrl, jwt).verifyQr(orderId, body.requestBody()).enqueue(object : Callback<ResponseBody> {
             override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
+                if (isFinishing || isDestroyed) return
                 if (response.isSuccessful) {
-                    Toast.makeText(this@QrScannerActivity, "Xác nhận giao hàng thành công!", Toast.LENGTH_LONG).show()
-                    setResult(RESULT_OK)
-                    finish()
+                    AlertDialog.Builder(this@QrScannerActivity)
+                        .setCancelable(false)
+                        .setTitle("Xác thực QR thành công")
+                        .setMessage("Đơn hàng #$orderId đã chuyển sang trạng thái COMPLETED.\nDoanh thu của quán đã được cập nhật.")
+                        .setPositiveButton("Hoàn tất") { _, _ ->
+                            setResult(RESULT_OK)
+                            finish()
+                        }
+                        .show()
                 } else {
                     val err = response.errorBody()?.string().orEmpty()
                     showErrorDialog("Mã QR không hợp lệ (${response.code()})", err.ifBlank { "Vui lòng kiểm tra lại mã QR của đơn #$orderId." })
@@ -95,6 +105,7 @@ class QrScannerActivity : AppCompatActivity() {
             }
 
             override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
+                if (isFinishing || isDestroyed) return
                 showErrorDialog("Lỗi mạng", t.message ?: "Không kết nối được máy chủ")
             }
         })
