@@ -65,7 +65,16 @@ interface ApiService {
     @POST("api/orders/{id}/cancel")
     fun cancel(@Path("id") id: String, @Body reason: RequestBody): Call<ResponseBody>
 
+    @GET("api/shippers")
+    fun shippers(): Call<ResponseBody>
 
+    @GET("api/orders/shipper/{shipperId}")
+    fun shipperOrders(
+        @Path("shipperId") shipperId: Int,
+        @Query("status") status: String? = null,
+        @Query("limit") limit: Int = 20,
+        @Query("offset") offset: Int = 0
+    ): Call<ResponseBody>
 }
 
 class AuthInterceptor(private val jwt: String) : Interceptor {

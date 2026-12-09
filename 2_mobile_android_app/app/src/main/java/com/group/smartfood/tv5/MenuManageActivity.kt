@@ -5,18 +5,22 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
+import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+import com.group.smartfood.R
 import com.group.smartfood.data.api.RetrofitClient
 import com.group.smartfood.data.api.requestBody
 import com.group.smartfood.utils.AppConfig
+import com.group.smartfood.utils.UiFormatters
 import okhttp3.ResponseBody
 import org.json.JSONArray
 import org.json.JSONObject
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
+import java.math.RoundingMode
 
 class MenuManageActivity : AppCompatActivity() {
 
@@ -30,26 +34,38 @@ class MenuManageActivity : AppCompatActivity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#F5F6F8"))
-            setPadding(24, 24, 24, 24)
+            setBackgroundColor(Color.parseColor("#F9F9F9"))
         }
         val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 0, 0, 20)
+            setBackgroundColor(Color.parseColor("#FF6A13"))
+            setPadding(24, 32, 24, 24)
+            gravity = Gravity.CENTER_VERTICAL
         }
         headerRow.addView(TextView(this).apply {
             text = "Quản Lý Thực Đơn & Tồn Kho"
-            textSize = 18f
+            textSize = 17f
+            setTextColor(Color.WHITE)
             setTypeface(null, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
         headerRow.addView(Button(this).apply {
             text = "+ Thêm món"
+            textSize = 12f
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(20, 10, 20, 10)
+            setBackgroundColor(Color.WHITE)
+            setTextColor(Color.parseColor("#FF6A13"))
             setOnClickListener { showAddDialog() }
         })
         root.addView(headerRow)
 
-        val scrollView = ScrollView(this)
+        val scrollView = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            setPadding(24, 20, 24, 24)
+        }
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scrollView.addView(listContainer)
         root.addView(scrollView)
@@ -67,11 +83,13 @@ class MenuManageActivity : AppCompatActivity() {
     private fun loadMenu() {
         getApi().menu(restaurantId).enqueue(object : Callback<ResponseBody> {
             override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
+                if (isFinishing || isDestroyed) return
                 if (!response.isSuccessful) {
                     Toast.makeText(this@MenuManageActivity, "Lỗi tải menu: ${response.code()}", Toast.LENGTH_SHORT).show()
                     return
                 }
                 val raw = response.body()?.string().orEmpty().trim()
+                if (raw.isEmpty()) return
                 val rootObj = JSONObject(raw)
                 val cats = rootObj.optJSONArray("categories") ?: JSONArray()
                 val items = JSONArray()
@@ -88,9 +106,21 @@ class MenuManageActivity : AppCompatActivity() {
             }
 
             override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
+                if (isFinishing || isDestroyed) return
                 Toast.makeText(this@MenuManageActivity, "Lỗi mạng: ${t.message}", Toast.LENGTH_SHORT).show()
             }
         })
+    }
+
+    private fun parsePriceToLong(obj: JSONObject): Long {
+        if (obj.isNull("price")) return 0L
+        val raw = obj.opt("price")?.toString()?.trim().orEmpty()
+        if (raw.isEmpty()) return 0L
+        return if (raw.matches(Regex("""^-?\d+(\.\d+)?$"""))) {
+            raw.toBigDecimalOrNull()?.setScale(0, RoundingMode.HALF_UP)?.toLong() ?: 0L
+        } else {
+            UiFormatters.parseVndToLong(raw)
+        }
     }
 
     private fun renderMenu(items: JSONArray) {
@@ -98,7 +128,9 @@ class MenuManageActivity : AppCompatActivity() {
         if (items.length() == 0) {
             listContainer.addView(TextView(this).apply {
                 text = "Chưa có món nào trong thực đơn."
-                setPadding(16, 32, 16, 32)
+                setTextColor(Color.parseColor("#777777"))
+                setBackgroundResource(R.drawable.tv5_bg_card)
+                setPadding(24, 32, 24, 32)
             })
             return
         }
@@ -106,13 +138,14 @@ class MenuManageActivity : AppCompatActivity() {
             val obj = items.getJSONObject(i)
             val id = obj.optInt("id", 0)
             val name = obj.optString("name", "Món #$id")
-            val price = obj.optLong("price", 0L)
+            val price = parsePriceToLong(obj)
+            val formattedPrice = UiFormatters.formatVnd(price)
             val stock = obj.optInt("stock_quantity", 0)
             val isAvailable = obj.optBoolean("is_available", stock > 0)
 
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setBackgroundColor(Color.WHITE)
+                setBackgroundResource(R.drawable.tv5_bg_card)
                 setPadding(24, 20, 24, 20)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -121,17 +154,31 @@ class MenuManageActivity : AppCompatActivity() {
             }
 
             card.addView(TextView(this).apply {
-                text = "$name\nGiá: $price VNĐ • Tồn kho: $stock\nTrạng thái: ${if (isAvailable) "ĐANG BÁN" else "HẾT HÀNG"}"
-                textSize = 15f
+                text = name
+                textSize = 16f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#222222"))
+            })
+            card.addView(TextView(this).apply {
+                text = "Giá: $formattedPrice • Tồn kho: $stock\nTrạng thái: ${if (isAvailable) "ĐANG BÁN" else "HẾT HÀNG"}"
+                textSize = 14f
+                setTextColor(Color.parseColor("#555555"))
+                setPadding(0, 6, 0, 12)
             })
             val btnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             btnRow.addView(Button(this).apply {
                 text = "Sửa giá / Tồn kho"
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                isAllCaps = false
+                setBackgroundColor(Color.parseColor("#FF6A13"))
+                setTextColor(Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    setMargins(0, 0, 10, 0)
+                }
                 setOnClickListener { showEditDialog(id, name, price, stock) }
             })
             btnRow.addView(Button(this).apply {
                 text = "Xóa món"
+                isAllCaps = false
                 setOnClickListener { confirmDeleteItem(id, name) }
             })
             card.addView(btnRow)
@@ -194,6 +241,7 @@ class MenuManageActivity : AppCompatActivity() {
                 }
                 getApi().createMenuItem(restaurantId, body.requestBody()).enqueue(object : Callback<ResponseBody> {
                     override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
+                        if (isFinishing || isDestroyed) return
                         if (response.isSuccessful) {
                             Toast.makeText(this@MenuManageActivity, "Đã thêm món mới!", Toast.LENGTH_SHORT).show()
                             loadMenu()
@@ -203,6 +251,7 @@ class MenuManageActivity : AppCompatActivity() {
                     }
 
                     override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
+                        if (isFinishing || isDestroyed) return
                         Toast.makeText(this@MenuManageActivity, "Lỗi: ${t.message}", Toast.LENGTH_SHORT).show()
                     }
                 })
@@ -218,6 +267,7 @@ class MenuManageActivity : AppCompatActivity() {
             .setPositiveButton("Xóa") { _, _ ->
                 getApi().deleteMenuItem(itemId).enqueue(object : Callback<ResponseBody> {
                     override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
+                        if (isFinishing || isDestroyed) return
                         if (response.isSuccessful) {
                             Toast.makeText(this@MenuManageActivity, "Đã xóa món!", Toast.LENGTH_SHORT).show()
                             loadMenu()
@@ -227,6 +277,7 @@ class MenuManageActivity : AppCompatActivity() {
                     }
 
                     override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
+                        if (isFinishing || isDestroyed) return
                         Toast.makeText(this@MenuManageActivity, "Lỗi: ${t.message}", Toast.LENGTH_SHORT).show()
                     }
                 })
@@ -269,6 +320,7 @@ class MenuManageActivity : AppCompatActivity() {
                 }
                 getApi().updateMenuItem(itemId, body.requestBody()).enqueue(object : Callback<ResponseBody> {
                     override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
+                        if (isFinishing || isDestroyed) return
                         if (response.isSuccessful) {
                             Toast.makeText(this@MenuManageActivity, "Đã cập nhật thành công!", Toast.LENGTH_SHORT).show()
                             loadMenu()
@@ -277,6 +329,7 @@ class MenuManageActivity : AppCompatActivity() {
                         }
                     }
                     override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
+                        if (isFinishing || isDestroyed) return
                         Toast.makeText(this@MenuManageActivity, "Lỗi: ${t.message}", Toast.LENGTH_SHORT).show()
                     }
                 })

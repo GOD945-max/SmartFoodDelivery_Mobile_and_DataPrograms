@@ -8,14 +8,17 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import com.group.smartfood.data.api.RetrofitClient
 import com.group.smartfood.data.api.requestBody
+import com.group.smartfood.ui.auth.LoginActivity
 import com.group.smartfood.utils.AppConfig
 import com.group.smartfood.utils.NotificationHelper
+import com.group.smartfood.utils.SessionManager
 import com.group.smartfood.utils.SocketManager
 import okhttp3.ResponseBody
 import org.json.JSONObject
@@ -30,6 +33,8 @@ class PartnerMainActivity : AppCompatActivity() {
     private var jwtToken: String = ""
     private lateinit var fragmentContainer: FrameLayout
     private lateinit var tvTitle: TextView
+    private lateinit var btnLogin: Button
+    private lateinit var btnLogout: Button
     private var socketManager: SocketManager? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,7 +67,7 @@ class PartnerMainActivity : AppCompatActivity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#F5F6F8"))
+            setBackgroundColor(Color.parseColor("#F9F9F9"))
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -71,23 +76,39 @@ class PartnerMainActivity : AppCompatActivity() {
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.parseColor("#FF5722"))
-            setPadding(32, 40, 32, 32)
+            setBackgroundColor(Color.parseColor("#FF6A13"))
+            setPadding(24, 36, 20, 28)
             gravity = Gravity.CENTER_VERTICAL
         }
         tvTitle = TextView(this).apply {
-            text = "Chủ Quán #$restaurantId"
+            text = if (jwtToken.isNotBlank()) "Chủ Quán #$restaurantId (Online)" else "Chủ Quán #$restaurantId"
             setTextColor(Color.WHITE)
-            textSize = 17f
+            textSize = 15f
+            maxLines = 1
             setTypeface(null, android.graphics.Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val btnLogin = Button(this).apply {
+        btnLogin = Button(this).apply {
             text = "Đăng nhập"
+            textSize = 12f
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(20, 8, 20, 8)
+            visibility = if (jwtToken.isNotBlank()) View.GONE else View.VISIBLE
             setOnClickListener { showPartnerLoginDialog() }
         }
         val btnMenu = Button(this).apply {
             text = "Thực đơn"
+            textSize = 12f
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(20, 8, 20, 8)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(8, 0, 0, 0) }
             setOnClickListener {
                 startActivity(Intent(this@PartnerMainActivity, MenuManageActivity::class.java).apply {
                     putExtra("restaurant_id", restaurantId)
@@ -96,9 +117,23 @@ class PartnerMainActivity : AppCompatActivity() {
                 })
             }
         }
+        btnLogout = Button(this).apply {
+            text = "Đăng xuất"
+            textSize = 12f
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(20, 8, 20, 8)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(8, 0, 0, 0) }
+            setOnClickListener { logoutToLogin() }
+        }
         header.addView(tvTitle)
         header.addView(btnLogin)
         header.addView(btnMenu)
+        header.addView(btnLogout)
         root.addView(header)
 
         val tabBar = LinearLayout(this).apply {
@@ -183,6 +218,7 @@ class PartnerMainActivity : AppCompatActivity() {
         }
         RetrofitClient.create(baseUrl, "").login(body.requestBody()).enqueue(object : Callback<ResponseBody> {
             override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
+                if (isFinishing || isDestroyed) return
                 val raw = response.body()?.string().orEmpty()
                 if (!response.isSuccessful) {
                     val err = response.errorBody()?.string().orEmpty()
@@ -211,16 +247,28 @@ class PartnerMainActivity : AppCompatActivity() {
                     .apply()
 
                 tvTitle.text = "Chủ Quán #$restaurantId (Online)"
+                btnLogin.visibility = if (jwtToken.isNotBlank()) View.GONE else View.VISIBLE
                 Toast.makeText(this@PartnerMainActivity, "Đã kết nối & lấy JWT thành công!", Toast.LENGTH_SHORT).show()
                 connectSocket()
                 showOrdersFragment()
             }
 
             override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
+                if (isFinishing || isDestroyed) return
                 Toast.makeText(this@PartnerMainActivity, "Lỗi mạng: ${t.message}", Toast.LENGTH_LONG).show()
                 showOrdersFragment()
             }
         })
+    }
+
+    private fun logoutToLogin() {
+        socketManager?.close()
+        socketManager = null
+        SessionManager(this).clearSession()
+        startActivity(Intent(this, LoginActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        })
+        finish()
     }
 
     private fun connectSocket() {
