@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Food Delivery — Bảng Test Song Song Realtime (Chủ quán + Shipper)</title>
+  <script src="http://localhost:3000/socket.io/socket.io.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+    body { margin: 0; background: #F4F6FA; color: #1E293B; }
+    header {
+      background: #0B2545; color: #fff; padding: 14px 20px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      border-bottom: 4px solid #FF6A13;
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    header .sub { font-size: 12px; color: #CBD5E1; margin-top: 2px; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; background: #1E3A5F; color: #fff;
+    }
+    .badge.ok { background: #0F9D68; }
+    .badge.err { background: #DC2626; }
+    .wrap {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+      padding: 16px; max-width: 1360px; margin: 0 auto;
+    }
+    @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
+    .panel {
+      background: #fff; border-radius: 12px; padding: 16px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .panel-head {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 2px solid #F1F5F9; padding-bottom: 10px;
+    }
+    .panel-title { font-size: 16px; font-weight: 700; color: #0B2545; }
+    .btn {
+      border: none; border-radius: 8px; padding: 8px 12px;
+      font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.15s;
+    }
+    .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn-orange { background: #FF6A13; color: #fff; }
+    .btn-blue { background: #2563EB; color: #fff; }
+    .btn-green { background: #0F9D68; color: #fff; }
+    .btn-gray { background: #E2E8F0; color: #334155; }
+    .btn-red { background: #DC2626; color: #fff; }
+    .shipper-box {
+      background: #FFF7ED; border: 1px solid #FED7AA; border-radius: 10px;
+      padding: 10px 12px; font-size: 13px;
+    }
+    .shipper-box select {
+      width: 100%; margin-top: 6px; padding: 8px; border-radius: 8px;
+      border: 1px solid #CBD5E1; font-size: 13px; background: #fff;
+    }
+    .order-card {
+      border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px;
+      background: #F8FAFC; display: flex; flex-direction: column; gap: 8px;
+    }
+    .order-card.highlight {
+      border: 2px solid #0F9D68; background: #ECFDF5;
+      animation: pulse 1.2s ease-out;
+    }
+    @keyframes pulse {
+      0% { transform: scale(1.015); box-shadow: 0 0 0 6px rgba(15,157,104,0.25); }
+      100% { transform: scale(1); box-shadow: none; }
+    }
+    .order-top { display: flex; justify-content: space-between; align-items: center; }
+    .order-id { font-weight: 700; font-size: 15px; color: #0B2545; }
+    .status {
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+      color: #fff; text-transform: uppercase;
+    }
+    .st-PENDING { background: #EA580C; }
+    .st-ACCEPTED { background: #2563EB; }
+    .st-COOKING { background: #D97706; }
+    .st-DELIVERING { background: #7C3AED; }
+    .st-COMPLETED { background: #0F9D68; }
+    .st-CANCELLED { background: #64748B; }
+    .meta { font-size: 13px; color: #475569; line-height: 1.5; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .log-box {
+      background: #0F172A; color: #E2E8F0; border-radius: 10px;
+      padding: 12px; font-family: Consolas, monospace; font-size: 12px;
+      max-height: 220px; overflow-y: auto; line-height: 1.6;
+    }
+    .log-line.ok { color: #4ADE80; }
+    .log-line.warn { color: #FBBF24; }
+    .log-line.err { color: #F87171; }
+    .tip {
+      max-width: 1360px; margin: 12px auto 0; padding: 0 16px;
+    }
+    .tip-inner {
+      background: #EFF6FF; border-left: 4px solid #2563EB; padding: 10px 14px;
+      border-radius: 8px; font-size: 13px; color: #1E3A8A; line-height: 1.5;
+    }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; background: #0B2545; color: #fff;
+      padding: 12px 16px; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+      border-left: 5px solid #FF6A13; display: none; max-width: 420px; font-size: 13px;
+      z-index: 999;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Smart Food Delivery — Bảng Test Song Song Realtime (Không cần mở 2 máy ảo)</h1>
+      <div class="sub">Kết nối trực tiếp API thật & Socket.IO thật tại http://localhost:3000 — Đặt cạnh 1 Máy ảo Android để kiểm chứng tức thì</div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <span id="badgeServer" class="badge">Đang kết nối...</span>
+      <button class="btn btn-orange" onclick="initAll()">Tải lại toàn bộ</button>
+    </div>
+  </header>
+
+  <div class="tip">
+    <div class="tip-inner">
+      <b>Cách test siêu nhẹ (chỉ mở 1 máy ảo Android):</b>
+      (1) Trên <b>1 máy ảo Android</b>, đăng nhập <b>Khách hàng</b> (<code>khach_trung</code> / <code>123456</code>) → vào tab <b>Đơn hàng</b> → mở <b>Chi tiết Đơn #1</b> (hoặc đặt đơn mới ở Highlands) rồi để nguyên màn hình đó.
+      (2) Bấm các nút <b>Nhận đơn → Đang nấu → Giao Shipper</b> ở cột <b>Chủ quán</b> bên trái dưới đây → quan sát <b>cả Máy ảo Android (Khách) lẫn cột Shipper bên phải</b> nhảy trạng thái ngay lập tức!
+    </div>
+  </div>
+
+  <div class="wrap">
+    <!-- CỘT TRÁI: CHỦ QUÁN -->
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">1. Vai Chủ Quán (Highlands #1)</div>
+          <div style="font-size:12px; color:#64748B;">Tài khoản: <code>chuquan_highlands</code> • Socket room: <code>restaurant_1</code></div>
+        </div>
+        <span id="badgePartner" class="badge">Chưa nối</span>
+      </div>
+
+      <div class="shipper-box">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <b>Chọn Shipper động (từ GET /api/shippers):</b>
+          <button class="btn btn-gray" style="padding:4px 8px; font-size:11px;" onclick="loadShippers()">Làm mới tải Shipper</button>
+        </div>
+        <select id="shipperSelect">
+          <option value="">Đang tải danh sách Shipper...</option>
+        </select>
+      </div>
+
+      <div id="partnerOrders" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="meta">Đang tải danh sách đơn hàng...</div>
+      </div>
+    </section>
+
+    <!-- CỘT PHẢI: SHIPPER + NHẬT KÝ SOCKET LIVE -->
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">2. Vai Shipper Realtime (Phạm Văn Nam #8)</div>
+          <div style="font-size:12px; color:#64748B;">Tài khoản: <code>shipper_nam</code> • Socket room: <code>shipper_8</code></div>
+        </div>
+        <span id="badgeShipper" class="badge">Chưa nối</span>
+      </div>
+
+      <div id="shipperOrders" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="meta">Đang tải đơn được giao cho Shipper #8...</div>
+      </div>
+
+      <div>
+        <div style="font-weight:700; font-size:13px; margin-bottom:6px; color:#0B2545;">
+          Nhật ký sự kiện Realtime (Socket.IO trực tiếp từ máy chủ):
+        </div>
+        <div id="eventLog" class="log-box"></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const API = 'http://localhost:3000/api';
+    let partnerToken = '';
+    let shipperToken = '';
+    let partnerSocket = null;
+    let shipperSocket = null;
+    let lastHighlightedOrderId = null;
+
+    function fmtVnd(v) {
+      const n = Math.round(Number(v || 0));
+      return n.toLocaleString('vi-VN') + ' đ';
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window._t);
+      window._t = setTimeout(() => { el.style.display = 'none'; }, 4000);
+    }
+
+    function addLog(msg, cls = '') {
+      const box = document.getElementById('eventLog');
+      const time = new Date().toLocaleTimeString('vi-VN');
+      const div = document.createElement('div');
+      div.className = 'log-line ' + cls;
+      div.textContent = `[${time}] ${msg}`;
+      box.prepend(div);
+    }
+
+    async function apiLogin(username, password) {
+      const res = await fetch(`${API}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || 'Lỗi đăng nhập');
+      return json.token || (json.data && json.data.token);
+    }
+
+    async function loadShippers() {
+      const sel = document.getElementById('shipperSelect');
+      try {
+        const res = await fetch(`${API}/shippers`, {
+          headers: { Authorization: `Bearer ${partnerToken}` }
+        });
+        const json = await res.json();
+        const list = json.data || [];
+        sel.innerHTML = '';
+        list.forEach(s => {
+          const opt = document.createElement('option');
+          opt.value = s.id;
+          opt.textContent = `${s.full_name} (#${s.id}) — Đang giao: ${s.delivering_count}/2 đơn`;
+          sel.appendChild(opt);
+        });
+        addLog(`Đã tải danh sách Shipper động (${list.length} tài xế).`);
+      } catch (e) {
+        addLog(`Lỗi tải Shipper: ${e.message}`, 'err');
+      }
+    }
+
+    async function loadPartnerOrders() {
+      const box = document.getElementById('partnerOrders');
+      try {
+        const res = await fetch(`${API}/orders/restaurant/1`, {
+          headers: { Authorization: `Bearer ${partnerToken}` }
+        });
+        const json = await res.json();
+        const orders = (json.data || []).slice(0, 8);
+        if (!orders.length) {
+          box.innerHTML = '<div class="meta">Chưa có đơn hàng nào.</div>';
+          return;
+        }
+        box.innerHTML = orders.map(o => {
+          const st = o.order_status;
+          let btns = '';
+          if (st === 'PENDING') {
+            btns = `
+              <button class="btn btn-blue" onclick="changeStatus(${o.id}, 'ACCEPTED')">1. Nhận đơn (ACCEPTED)</button>
+              <button class="btn btn-gray" onclick="changeStatus(${o.id}, 'CANCELLED')">Hủy đơn</button>
+            `;
+          } else if (st === 'ACCEPTED') {
+            btns = `
+              <button class="btn btn-orange" onclick="changeStatus(${o.id}, 'COOKING')">2. Đang nấu (COOKING)</button>
+              <button class="btn btn-gray" onclick="changeStatus(${o.id}, 'CANCELLED')">Hủy đơn</button>
+            `;
+          } else if (st === 'COOKING') {
+            btns = `
+              <button class="btn btn-green" onclick="assignAndDeliver(${o.id})">3. Giao Shipper đã chọn (DELIVERING)</button>
+            `;
+          } else if (st === 'DELIVERING') {
+            btns = `<span style="font-size:12px; color:#7C3AED; font-weight:600;">Đang giao bởi Shipper #${o.shipper_id || '?'} — Chờ quét QR</span>`;
+          } else if (st === 'COMPLETED') {
+            btns = `<span style="font-size:12px; color:#0F9D68; font-weight:600;">Đã hoàn tất</span>`;
+          }
+          const items = (o.items || []).map(it => `${it.quantity}x ${it.name || it.item_name}`).join(', ');
+          return `
+            <div class="order-card">
+              <div class="order-top">
+                <span class="order-id">Đơn #${o.id} • ${fmtVnd(o.total_amount)}</span>
+                <span class="status st-${st}">${st}</span>
+              </div>
+              <div class="meta">
+                Khách: <b>${o.customer_name || 'Khách'}</b> • Địa chỉ: ${o.delivery_address || 'Quận 1'}<br/>
+                ${items ? 'Món: ' + items : ''}
+              </div>
+              <div class="actions">${btns}</div>
+            </div>
+          `;
+        }).join('');
+      } catch (e) {
+        box.innerHTML = `<div class="meta" style="color:#DC2626">Lỗi tải đơn: ${e.message}</div>`;
+      }
+    }
+
+    async function loadShipperOrders() {
+      const box = document.getElementById('shipperOrders');
+      try {
+        const res = await fetch(`${API}/orders/shipper/8`, {
+          headers: { Authorization: `Bearer ${shipperToken}` }
+        });
+        const json = await res.json();
+        const orders = (json.data || []).slice(0, 6);
+        if (!orders.length) {
+          box.innerHTML = '<div class="meta">Shipper #8 chưa có đơn nào.</div>';
+          return;
+        }
+        box.innerHTML = orders.map(o => {
+          const st = o.order_status;
+          const hl = (o.id === lastHighlightedOrderId) ? ' highlight' : '';
+          const qrBtn = (st === 'DELIVERING')
+            ? `<div class="actions"><button class="btn btn-green" onclick="completeByQr(${o.id})">Quét/Xác thực QR hoàn tất đơn #${o.id}</button></div>`
+            : '';
+          return `
+            <div class="order-card${hl}">
+              <div class="order-top">
+                <span class="order-id">Đơn #${o.id} • ${fmtVnd(o.total_amount)}</span>
+                <span class="status st-${st}">${st}</span>
+              </div>
+              <div class="meta">
+                Khách: <b>${o.customer_name || 'Khách'}</b> • Giao tới: ${o.delivery_address || 'Quận 1'}
+              </div>
+              ${qrBtn}
+            </div>
+          `;
+        }).join('');
+      } catch (e) {
+        box.innerHTML = `<div class="meta" style="color:#DC2626">Lỗi tải đơn Shipper: ${e.message}</div>`;
+      }
+    }
+
+    async function completeByQr(orderId) {
+      try {
+        const detRes = await fetch(`${API}/orders/${orderId}`, {
+          headers: { Authorization: `Bearer ${shipperToken}` }
+        });
+        const detJson = await detRes.json();
+        const orderObj = detJson.data || detJson;
+        const token = orderObj.qr_verify_token || orderObj.qr_token;
+        if (!token) {
+          showToast(`Không lấy được mã QR của Đơn #${orderId}`);
+          return;
+        }
+        const res = await fetch(`${API}/orders/${orderId}/verify-qr`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${shipperToken}`
+          },
+          body: JSON.stringify({ qr_token: token, qr_verify_token: token })
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          showToast(`Lỗi xác thực QR (${res.status}): ${json.message}`);
+          addLog(`Xác thực QR Đơn #${orderId} lỗi: ${json.message}`, 'err');
+          return;
+        }
+        showToast(`Shipper #8 đã xác thực QR (${token}) — Đơn #${orderId} hoàn tất!`);
+        addLog(`✅ SHIPPER #8 quét QR (${token}) → Đơn #${orderId} COMPLETED!`, 'ok');
+        await Promise.all([loadShipperOrders(), loadPartnerOrders(), loadShippers()]);
+      } catch (e) {
+        showToast('Lỗi xác thực QR: ' + e.message);
+      }
+    }
+
+    async function changeStatus(orderId, newStatus) {
+      try {
+        const res = await fetch(`${API}/orders/${orderId}/status`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${partnerToken}`
+          },
+          body: JSON.stringify({ new_status: newStatus })
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          showToast(`Từ chối (${res.status}): ${json.message}`);
+          addLog(`Đơn #${orderId} → ${newStatus} BỊ TỪ CHỐI: ${json.message}`, 'err');
+          return;
+        }
+        showToast(`Đơn #${orderId} đã chuyển sang ${newStatus}! Nhìn sang Máy ảo Android nhé!`);
+        addLog(`Chủ quán cập nhật Đơn #${orderId} → ${newStatus} (HTTP 200)`, 'ok');
+        await loadPartnerOrders();
+        await loadShippers();
+      } catch (e) {
+        showToast('Lỗi kết nối: ' + e.message);
+      }
+    }
+
+    async function assignAndDeliver(orderId) {
+      const shipperId = Number(document.getElementById('shipperSelect').value);
+      if (!shipperId) {
+        showToast('Vui lòng chọn 1 Shipper!');
+        return;
+      }
+      try {
+        const res = await fetch(`${API}/orders/${orderId}/status`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${partnerToken}`
+          },
+          body: JSON.stringify({ new_status: 'DELIVERING', shipper_id: shipperId })
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          showToast(`CHẶN QUÁ TẢI / LỖI (${res.status}): ${json.message}`);
+          addLog(`Gán Shipper #${shipperId} cho Đơn #${orderId} BỊ CHẶN: ${json.message}`, 'err');
+          return;
+        }
+        showToast(`Đã giao Đơn #${orderId} cho Shipper #${shipperId}! Xem máy Khách & cột Shipper nhảy ngay!`);
+        addLog(`Chủ quán giao Đơn #${orderId} cho Shipper #${shipperId} → DELIVERING`, 'ok');
+        await loadPartnerOrders();
+        await loadShippers();
+      } catch (e) {
+        showToast('Lỗi kết nối: ' + e.message);
+      }
+    }
+
+    function connectSockets() {
+      if (partnerSocket) partnerSocket.disconnect();
+      if (shipperSocket) shipperSocket.disconnect();
+
+      partnerSocket = io('http://localhost:3000', { auth: { token: partnerToken } });
+      partnerSocket.on('connect', () => {
+        const b = document.getElementById('badgePartner');
+        b.textContent = 'Socket Online (restaurant_1)';
+        b.className = 'badge ok';
+        addLog('Socket Chủ quán đã kết nối vào room restaurant_1', 'ok');
+      });
+      partnerSocket.on('NEW_ORDER_ALERT', (data) => {
+        addLog(`🔥 CHỦ QUÁN nhận đơn mới REALTIME: Đơn #${data.order_id}`, 'warn');
+        showToast(`Có đơn hàng mới #${data.order_id} từ máy Khách!`);
+        loadPartnerOrders();
+      });
+      partnerSocket.on('ORDER_STATUS_CHANGED', (data) => {
+        addLog(`Chủ quán nhận ORDER_STATUS_CHANGED: Đơn #${data.order_id} → ${data.new_status}`);
+        loadPartnerOrders();
+        loadShippers();
+      });
+
+      shipperSocket = io('http://localhost:3000', { auth: { token: shipperToken } });
+      shipperSocket.on('connect', () => {
+        const b = document.getElementById('badgeShipper');
+        b.textContent = 'Socket Online (shipper_8)';
+        b.className = 'badge ok';
+        addLog('Socket Shipper đã kết nối vào room shipper_8', 'ok');
+      });
+      shipperSocket.on('ORDER_STATUS_CHANGED', (data) => {
+        lastHighlightedOrderId = Number(data.order_id);
+        addLog(`🛵 SHIPPER #8 NHẬN TỨC THÌ: Đơn #${data.order_id} (${data.old_status} → ${data.new_status})!`, 'ok');
+        showToast(`Shipper #8 vừa nhận ngay Đơn #${data.order_id} realtime!`);
+        loadShipperOrders();
+        loadShippers();
+      });
+    }
+
+    async function initAll() {
+      const b = document.getElementById('badgeServer');
+      try {
+        if (typeof io === 'undefined') {
+          throw new Error('Không tải được Socket.IO từ http://localhost:3000 — hãy kiểm tra CMD Backend đang chạy!');
+        }
+        partnerToken = await apiLogin('chuquan_highlands', '123456');
+        shipperToken = await apiLogin('shipper_nam', '123456');
+        b.textContent = 'Backend localhost:3000 OK';
+        b.className = 'badge ok';
+        connectSockets();
+        await Promise.all([loadShippers(), loadPartnerOrders(), loadShipperOrders()]);
+      } catch (e) {
+        b.textContent = 'Chưa kết nối được Backend';
+        b.className = 'badge err';
+        addLog('LỖI: ' + e.message, 'err');
+        showToast(e.message);
+      }
+    }
+
+    initAll();
+  </script>
+</body>
+</html>
