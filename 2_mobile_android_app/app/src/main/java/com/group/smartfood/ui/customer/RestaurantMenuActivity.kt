@@ -38,6 +38,7 @@ class RestaurantMenuActivity : AppCompatActivity() {
 
     private var allCategories: List<MenuCategoryDto> = emptyList()
     private var selectedCategoryId: Int? = null
+    private var hasLoadedOnce: Boolean = false
 
     private lateinit var txtMenuTitle: TextView
     private lateinit var txtMenuSubtitle: TextView
@@ -122,6 +123,9 @@ class RestaurantMenuActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (hasLoadedOnce) {
+            loadMenu(isSwipeRefresh = true)
+        }
         if (isGroupOrder) {
             refreshGroupReturnBar()
         }
@@ -167,6 +171,7 @@ class RestaurantMenuActivity : AppCompatActivity() {
     }
 
     private fun loadMenu(isSwipeRefresh: Boolean) {
+        hasLoadedOnce = true
         if (!isSwipeRefresh) {
             pbMenuLoading.visibility = View.VISIBLE
         }

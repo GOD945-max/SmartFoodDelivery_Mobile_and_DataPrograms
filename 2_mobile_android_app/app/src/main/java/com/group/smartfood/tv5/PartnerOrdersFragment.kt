@@ -32,6 +32,7 @@ class PartnerOrdersFragment : Fragment() {
     private var currentFilter: String? = null
     private lateinit var listContainer: LinearLayout
     private val filterButtons = mutableListOf<Pair<String?, Button>>()
+    private var isUpdatingStatus: Boolean = false
 
     private val qrScannerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -471,6 +472,8 @@ class PartnerOrdersFragment : Fragment() {
     }
 
     private fun updateStatus(orderId: String, nextStatus: String, shipperId: Int?, reason: String? = null) {
+        if (isUpdatingStatus) return
+        isUpdatingStatus = true
         val json = JSONObject().apply {
             put("new_status", nextStatus)
             if (shipperId != null) put("shipper_id", shipperId)
@@ -478,21 +481,26 @@ class PartnerOrdersFragment : Fragment() {
         }
         getApi().updateStatus(orderId, json.requestBody()).enqueue(object : Callback<ResponseBody> {
             override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
+                isUpdatingStatus = false
                 if (!isAdded) return
                 if (response.isSuccessful) {
                     Toast.makeText(requireContext(), "Đã chuyển sang $nextStatus", Toast.LENGTH_SHORT).show()
                     reloadOrders()
                 } else {
-                    val errMsg = response.errorBody()?.string().orEmpty()
+                    val errRaw = response.errorBody()?.string().orEmpty()
+                    val parsedMsg = runCatching {
+                        JSONObject(errRaw).optString("message", "").trim()
+                    }.getOrDefault("")
                     AlertDialog.Builder(requireContext())
                         .setTitle("Không thể cập nhật (${response.code()})")
-                        .setMessage(errMsg.ifBlank { "Vi phạm ràng buộc Trigger (Shipper quá 2 đơn)." })
-                        .setPositiveButton("Đóng", null)
+                        .setMessage(parsedMsg.ifBlank { errRaw.ifBlank { "Vi phạm ràng buộc Trigger (Shipper quá 2 đơn)." } })
+                        .setPositiveButton("Đóng") { _, _ -> reloadOrders() }
                         .show()
                 }
             }
 
             override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
+                isUpdatingStatus = false
                 if (!isAdded) return
                 Toast.makeText(requireContext(), "Lỗi: ${t.message}", Toast.LENGTH_SHORT).show()
             }

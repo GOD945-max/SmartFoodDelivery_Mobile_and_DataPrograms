@@ -28,6 +28,7 @@ import retrofit2.Call
 import okhttp3.ResponseBody
 import java.util.UUID
 import java.util.concurrent.Executors
+import kotlinx.coroutines.launch
 
 internal class CustomerFlow(private val a: Tv5ScreenActivity, private val screen: Int) {
     private val intent = a.intent
@@ -372,6 +373,11 @@ internal class CustomerFlow(private val a: Tv5ScreenActivity, private val screen
     }
     private fun placed(o:JSONObject){
         book.save("draft","")
+        if (live) {
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                runCatching { com.group.smartfood.data.local_room.CartRepository(a).clearCart() }
+            }
+        }
         if(o.getString("method")=="COD")go(19,o.getString("id"),true)
         else {intent.putExtra("order_id",o.getString("id"));render()}
     }

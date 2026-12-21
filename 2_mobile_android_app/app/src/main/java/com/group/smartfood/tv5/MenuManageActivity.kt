@@ -27,6 +27,13 @@ class MenuManageActivity : AppCompatActivity() {
     private var restaurantId: Int = 1
     private lateinit var listContainer: LinearLayout
     private val categories = mutableListOf<Pair<Int, String>>()
+    private var isSubmittingAction: Boolean = false
+
+    private fun extractErrorMessage(response: Response<ResponseBody>, fallbackPrefix: String): String {
+        val raw = runCatching { response.errorBody()?.string().orEmpty() }.getOrDefault("")
+        val parsed = runCatching { JSONObject(raw).optString("message", "").trim() }.getOrDefault("")
+        return if (parsed.isNotBlank()) parsed else "$fallbackPrefix (${response.code()})"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -239,18 +246,22 @@ class MenuManageActivity : AppCompatActivity() {
                     put("price", newPrice)
                     put("stock_quantity", newStock)
                 }
+                if (isSubmittingAction) return@setPositiveButton
+                isSubmittingAction = true
                 getApi().createMenuItem(restaurantId, body.requestBody()).enqueue(object : Callback<ResponseBody> {
                     override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
+                        isSubmittingAction = false
                         if (isFinishing || isDestroyed) return
                         if (response.isSuccessful) {
                             Toast.makeText(this@MenuManageActivity, "Đã thêm món mới!", Toast.LENGTH_SHORT).show()
                             loadMenu()
                         } else {
-                            Toast.makeText(this@MenuManageActivity, "Lỗi thêm món: ${response.code()}", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@MenuManageActivity, extractErrorMessage(response, "Lỗi thêm món"), Toast.LENGTH_LONG).show()
                         }
                     }
 
                     override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
+                        isSubmittingAction = false
                         if (isFinishing || isDestroyed) return
                         Toast.makeText(this@MenuManageActivity, "Lỗi: ${t.message}", Toast.LENGTH_SHORT).show()
                     }
@@ -265,18 +276,30 @@ class MenuManageActivity : AppCompatActivity() {
             .setTitle("Xóa món \"$name\"?")
             .setMessage("Thao tác này sẽ xóa món khỏi thực đơn trên hệ thống.")
             .setPositiveButton("Xóa") { _, _ ->
+                if (isSubmittingAction) return@setPositiveButton
+                isSubmittingAction = true
                 getApi().deleteMenuItem(itemId).enqueue(object : Callback<ResponseBody> {
                     override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
+                        isSubmittingAction = false
                         if (isFinishing || isDestroyed) return
                         if (response.isSuccessful) {
-                            Toast.makeText(this@MenuManageActivity, "Đã xóa món!", Toast.LENGTH_SHORT).show()
+                            val raw = runCatching { response.body()?.string().orEmpty().trim() }.getOrDefault("")
+                            val serverMsg = runCatching {
+                                if (raw.startsWith("{")) JSONObject(raw).optString("message", "").trim() else ""
+                            }.getOrDefault("")
+                            Toast.makeText(
+                                this@MenuManageActivity,
+                                serverMsg.ifBlank { "Đã xóa món thành công!" },
+                                Toast.LENGTH_SHORT
+                            ).show()
                             loadMenu()
                         } else {
-                            Toast.makeText(this@MenuManageActivity, "Lỗi xóa món: ${response.code()}", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@MenuManageActivity, extractErrorMessage(response, "Lỗi xóa món"), Toast.LENGTH_LONG).show()
                         }
                     }
 
                     override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
+                        isSubmittingAction = false
                         if (isFinishing || isDestroyed) return
                         Toast.makeText(this@MenuManageActivity, "Lỗi: ${t.message}", Toast.LENGTH_SHORT).show()
                     }
@@ -318,17 +341,21 @@ class MenuManageActivity : AppCompatActivity() {
                     put("price", newPrice)
                     put("stock_quantity", newStock)
                 }
+                if (isSubmittingAction) return@setPositiveButton
+                isSubmittingAction = true
                 getApi().updateMenuItem(itemId, body.requestBody()).enqueue(object : Callback<ResponseBody> {
                     override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
+                        isSubmittingAction = false
                         if (isFinishing || isDestroyed) return
                         if (response.isSuccessful) {
                             Toast.makeText(this@MenuManageActivity, "Đã cập nhật thành công!", Toast.LENGTH_SHORT).show()
                             loadMenu()
                         } else {
-                            Toast.makeText(this@MenuManageActivity, "Lỗi: ${response.code()}", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@MenuManageActivity, extractErrorMessage(response, "Lỗi cập nhật"), Toast.LENGTH_LONG).show()
                         }
                     }
                     override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
+                        isSubmittingAction = false
                         if (isFinishing || isDestroyed) return
                         Toast.makeText(this@MenuManageActivity, "Lỗi: ${t.message}", Toast.LENGTH_SHORT).show()
                     }

@@ -422,12 +422,15 @@ class CartActivity : AppCompatActivity() {
             chip.addView(tvSub)
 
             chip.setOnClickListener {
-                etVoucherCode.setText(voucher.code)
                 if (voucher.isEligible) {
+                    etVoucherCode.setText(voucher.code)
                     applyVoucherCode(voucher.code, showToast = true)
                 } else {
-                    applyVoucherCode(voucher.code, showToast = false)
-                    Toast.makeText(this, "${voucher.code}: ${voucher.note}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        this,
+                        "${voucher.code}: ${voucher.note.ifBlank { "Đơn hàng chưa đủ điều kiện áp dụng mã này" }}",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
 
@@ -521,10 +524,10 @@ class CartActivity : AppCompatActivity() {
     private fun submitOrder() {
         if (isPlacingOrder) return
 
-        if (!sessionManager.isLoggedIn()) {
+        if (!sessionManager.isLoggedIn() || !sessionManager.getUserRole().equals("CUSTOMER", ignoreCase = true)) {
             AlertDialog.Builder(this)
-                .setTitle("Cần đăng nhập")
-                .setMessage("Vui lòng đăng nhập tài khoản khách hàng để gửi đơn hàng lên máy chủ.")
+                .setTitle("Cần đăng nhập tài khoản Khách hàng")
+                .setMessage("Vui lòng đăng nhập bằng tài khoản Khách hàng (VD: khach_trung) để đặt đơn.")
                 .setPositiveButton("Đăng nhập ngay") { _, _ ->
                     startActivity(Intent(this, LoginActivity::class.java))
                 }
@@ -708,6 +711,9 @@ class CartActivity : AppCompatActivity() {
             putExtra("jwt", sessionManager.getJwtToken())
             putExtra("customer_id", sessionManager.getUserId())
             putExtra("cart_json", cartJson)
+            putExtra("delivery_address", sessionManager.getDeliveryAddress())
+            putExtra("delivery_lat", sessionManager.getDeliveryLat())
+            putExtra("delivery_lng", sessionManager.getDeliveryLng())
         }
     }
 

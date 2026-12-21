@@ -219,7 +219,9 @@ router.get('/restaurants/:id/menu', route(async (req, res) => {
         if (!categories.has(category_id)) {
             categories.set(category_id, { id: category_id, name: category_name, display_order, items: [] });
         }
-        if (item_id !== null) categories.get(category_id).items.push({ id: item_id, name: item_name, ...item });
+        if (item_id !== null && item.options_config?.archived !== true) {
+            categories.get(category_id).items.push({ id: item_id, name: item_name, ...item });
+        }
     }
     return res.json({ restaurant_id: id, categories: [...categories.values()] });
 }));
@@ -271,12 +273,35 @@ router.put('/menu-items/:id', ...ownerOnly, requireJson, json, route(async (req,
 }));
 
 router.delete('/menu-items/:id', ...ownerOnly, route(async (req, res) => {
-    const { rowCount } = await query(
-        'DELETE FROM menu_items m USING categories c, restaurants r WHERE m.id = $1 AND ' + menuOwner,
-        [requireId(req.params.id), req.user.id]
-    );
-    if (!rowCount) throw new ApiError(404, 'Không tìm thấy món');
-    return res.sendStatus(204);
+    const itemId = requireId(req.params.id);
+    try {
+        const { rowCount } = await query(
+            'DELETE FROM menu_items m USING categories c, restaurants r WHERE m.id = $1 AND ' + menuOwner,
+            [itemId, req.user.id]
+        );
+        if (!rowCount) throw new ApiError(404, 'Không tìm thấy món');
+        return res.sendStatus(204);
+    } catch (error) {
+        // Nếu món đã xuất hiện trong lịch sử đơn hàng (FK 23503), tự động xóa mềm (ẩn khỏi thực đơn)
+        // để bảo toàn tính toàn vẹn 3NF và báo cáo doanh thu quá khứ.
+        if (error.code === '23503') {
+            const { rows: [archived] } = await query(
+                "UPDATE menu_items m SET stock_quantity = 0, is_available = FALSE, " +
+                "options_config = COALESCE(m.options_config, '{}'::jsonb) || '{\"archived\": true}'::jsonb " +
+                'FROM categories c, restaurants r WHERE m.id = $1 AND ' + menuOwner +
+                ' RETURNING m.id, m.name',
+                [itemId, req.user.id]
+            );
+            if (!archived) throw new ApiError(404, 'Không tìm thấy món');
+            return res.status(200).json({
+                archived: true,
+                id: archived.id,
+                name: archived.name,
+                message: 'Đã xóa món khỏi thực đơn (lưu trữ lịch sử đơn hàng để bảo toàn doanh thu)',
+            });
+        }
+        throw error;
+    }
 }));
 
 const voucherRules = {
